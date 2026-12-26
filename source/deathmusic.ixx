@@ -12,10 +12,10 @@ bool bEpisodicDeathMusic = false;
 
 bool IsDeathArrest()
 {
-    if (CText::hasViceCityStrings() || !bEpisodicDeathMusic && (!_dwCurrentEpisode || *_dwCurrentEpisode != 0))
+    if (CText::hasViceCityStrings() || (!bEpisodicDeathMusic && CGameLogic::ms_CurrentEpisodeIndex != 0))
         return false;
 
-    return *CGameLogic::GameState == 1 || *CGameLogic::GameState == 2;
+    return CGameLogic::GameState == 1 || CGameLogic::GameState == 2;
 }
 
 class DeathMusic

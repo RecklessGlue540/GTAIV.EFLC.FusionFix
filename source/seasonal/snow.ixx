@@ -541,7 +541,7 @@ private:
 
     static auto onCTimeCycleExtInit() -> void
     {
-        CTimeCycleExt::Initialise(currentEpisodePath() / "pc" / "data" / "snowext.dat");
+        CTimeCycleExt::Initialise(GetCurrentDLCPath() / "pc" / "data" / "snowext.dat");
     }
 
     static auto HasVolumes(CWeather::eWeatherType Type) -> bool

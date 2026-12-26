@@ -1375,7 +1375,8 @@ public:
                     *(uint32_t*)(regs.esp + 0x44) = regs.eax;
                     regs.eax = *(uint32_t*)(regs.esp + 0x4C);
 
-                    if (*_dwCurrentEpisode) {
+                    if (CGame::ms_NewEpisodeIndex)
+                    {
                         if (std::string_view((const char*)regs.eax).contains(":"))
                             return;
                     }
@@ -1545,11 +1546,11 @@ public:
 
                                 if (std::any_of(std::begin(episodicPaths), std::end(episodicPaths), [&](auto& it) { return contains_subfolder(relativePath, it); }))
                                 {
-                                    auto curEp = *_dwCurrentEpisode;
+                                    int32_t newEpisodeID = CGame::ms_NewEpisodeIndex;
                                     if (CText::hasViceCityStrings())
-                                        curEp = episodicPaths.size() - 1;
+                                        newEpisodeID = episodicPaths.size() - 1;
 
-                                    if (curEp < int32_t(episodicPaths.size()) && contains_subfolder(relativePath, episodicPaths[curEp]))
+                                    if (newEpisodeID < int32_t(episodicPaths.size()) && contains_subfolder(relativePath, episodicPaths[newEpisodeID]))
                                         CImgManager__addImgFile(imgPath.data(), 1, -1);
                                 }
                                 else

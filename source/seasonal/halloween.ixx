@@ -33,6 +33,6 @@ private:
 
     static auto onCTimeCycleExtInit() -> void
     {
-        CTimeCycleExt::Initialise(currentEpisodePath() / "pc" / "data" / "halloweenext.dat");
+        CTimeCycleExt::Initialise(GetCurrentDLCPath() / "pc" / "data" / "halloweenext.dat");
     }
 };

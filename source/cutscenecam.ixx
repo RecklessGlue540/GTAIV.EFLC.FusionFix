@@ -43,7 +43,7 @@ namespace CCutsceneManager
         float AudioTimeOffset = 0.0f;
         int PlayTimeMs = audCutsceneAudioEntity::GetPlayTimeMs(g_CutsceneAudioEntity);
 
-        if (*_dwCurrentEpisode == 2)
+        if (CGameLogic::ms_CurrentEpisodeIndex == 2)
         {
             int StaticsInitGuard = *pGetTimeStepStaticsInitGuard;
 

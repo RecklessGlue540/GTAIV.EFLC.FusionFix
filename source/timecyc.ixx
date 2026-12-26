@@ -202,19 +202,19 @@ int timecyc_scanf(const char* i, const char* fmt, int* mAmbient0ColorR, int* mAm
     {
         case FusionFixSettings.TimecycText.eOFF:
         {
-            if (*_dwCurrentEpisode == 0)
+            if (CGame::ms_NewEpisodeIndex == 0)
             {
                 *mColorCorrectionR = IV2OFF[0][scanfCount];
                 *mColorCorrectionG = IV2OFF[1][scanfCount];
                 *mColorCorrectionB = IV2OFF[2][scanfCount];
             }
-            else if (*_dwCurrentEpisode == 1)
+            else if (CGame::ms_NewEpisodeIndex == 1)
             {
                 *mColorCorrectionR = TLAD2OFF[0][scanfCount];
                 *mColorCorrectionG = TLAD2OFF[1][scanfCount];
                 *mColorCorrectionB = TLAD2OFF[2][scanfCount];
             }
-            else if (*_dwCurrentEpisode == 2)
+            else if (CGame::ms_NewEpisodeIndex == 2)
             {
                 *mColorCorrectionR = TBOGT2OFF[0][scanfCount];
                 *mColorCorrectionG = TBOGT2OFF[1][scanfCount];
@@ -225,13 +225,13 @@ int timecyc_scanf(const char* i, const char* fmt, int* mAmbient0ColorR, int* mAm
 
         case FusionFixSettings.TimecycText.eIV:
         {
-            if (*_dwCurrentEpisode == 1)
+            if (CGame::ms_NewEpisodeIndex == 1)
             {
                 *mColorCorrectionR = TLAD2IV[0][scanfCount];
                 *mColorCorrectionG = TLAD2IV[1][scanfCount];
                 *mColorCorrectionB = TLAD2IV[2][scanfCount];
             }
-            else if (*_dwCurrentEpisode == 2)
+            else if (CGame::ms_NewEpisodeIndex == 2)
             {
                 *mColorCorrectionR = TBOGT2IV[0][scanfCount];
                 *mColorCorrectionG = TBOGT2IV[1][scanfCount];
@@ -242,13 +242,13 @@ int timecyc_scanf(const char* i, const char* fmt, int* mAmbient0ColorR, int* mAm
 
         case FusionFixSettings.TimecycText.eTLAD:
         {
-            if (*_dwCurrentEpisode == 0)
+            if (CGame::ms_NewEpisodeIndex == 0)
             {
                 *mColorCorrectionR = IV2TLAD[0][scanfCount];
                 *mColorCorrectionG = IV2TLAD[1][scanfCount];
                 *mColorCorrectionB = IV2TLAD[2][scanfCount];
             }
-            else if (*_dwCurrentEpisode == 2)
+            else if (CGame::ms_NewEpisodeIndex == 2)
             {
                 *mColorCorrectionR = TBOGT2TLAD[0][scanfCount];
                 *mColorCorrectionG = TBOGT2TLAD[1][scanfCount];
@@ -259,13 +259,13 @@ int timecyc_scanf(const char* i, const char* fmt, int* mAmbient0ColorR, int* mAm
 
         case FusionFixSettings.TimecycText.eTBOGT:
         {
-            if (*_dwCurrentEpisode == 0)
+            if (CGame::ms_NewEpisodeIndex == 0)
             {
                 *mColorCorrectionR = IV2TBOGT[0][scanfCount];
                 *mColorCorrectionG = IV2TBOGT[1][scanfCount];
                 *mColorCorrectionB = IV2TBOGT[2][scanfCount];
             }
-            else if (*_dwCurrentEpisode == 1)
+            else if (CGame::ms_NewEpisodeIndex == 1)
             {
                 *mColorCorrectionR = TLAD2TBOGT[0][scanfCount];
                 *mColorCorrectionG = TLAD2TBOGT[1][scanfCount];

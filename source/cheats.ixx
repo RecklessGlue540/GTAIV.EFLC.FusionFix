@@ -228,7 +228,7 @@ public:
             // IV Beta Gloves
             NativeOverride::RegisterPhoneCheat("4585550100", []
             {
-                if (*_dwCurrentEpisode == 0)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 0)
                 {
                     Ped PlayerPed = 0;
                     Natives::GetPlayerChar(Natives::ConvertIntToPlayerIndex(Natives::GetPlayerId()), &PlayerPed);
@@ -253,7 +253,7 @@ public:
             // IV Beta Hair
             NativeOverride::RegisterPhoneCheat("2885550100", []
             {
-                if (*_dwCurrentEpisode == 0)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 0)
                 {
                     Ped PlayerPed = 0;
                     Natives::GetPlayerChar(Natives::ConvertIntToPlayerIndex(Natives::GetPlayerId()), &PlayerPed);
@@ -278,7 +278,7 @@ public:
             // TLAD Pants
             NativeOverride::RegisterPhoneCheat("7265550100", []
             {
-                if (*_dwCurrentEpisode == 1)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 1)
                 {
                     Ped PlayerPed = 0;
                     Natives::GetPlayerChar(Natives::ConvertIntToPlayerIndex(Natives::GetPlayerId()), &PlayerPed);
@@ -312,7 +312,7 @@ public:
             // Spawn Tampa
             NativeOverride::RegisterPhoneCheat("2275558267", []
             {
-                if (*_dwCurrentEpisode == 1 || *_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 1 || CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::Tampa.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -322,7 +322,7 @@ public:
             // Spawn DoubleT
             NativeOverride::RegisterPhoneCheat("2455550125", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::DoubleT.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -332,7 +332,7 @@ public:
             // Spawn Hakuchou
             NativeOverride::RegisterPhoneCheat("2455550199", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::Hakuchou.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -342,7 +342,7 @@ public:
             // Spawn Hexer
             NativeOverride::RegisterPhoneCheat("2455550150", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::Hexer.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -352,7 +352,7 @@ public:
             // Spawn Slamvan
             NativeOverride::RegisterPhoneCheat("8265550100", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::Slamvan.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -362,7 +362,7 @@ public:
             // Spawn Police Bike
             NativeOverride::RegisterPhoneCheat("6255556752", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::PoliceBike.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -372,7 +372,7 @@ public:
             // Spawn Police Buffalo
             NativeOverride::RegisterPhoneCheat("2275552833", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::PoliceBuffalo.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -382,7 +382,7 @@ public:
             // Spawn Police Stinger
             NativeOverride::RegisterPhoneCheat("2275557864", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::PoliceStinger.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");
@@ -392,7 +392,7 @@ public:
             // Spawn Brickade
             NativeOverride::RegisterPhoneCheat("2725552826", []
             {
-                if (*_dwCurrentEpisode == 2)
+                if (CGameLogic::ms_CurrentEpisodeIndex == 2)
                 {
                     SpawnCar(ModelNameId::Brickade.nModelId);
                     Natives::PrintHelp((char*)"CHEAT1");

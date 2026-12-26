@@ -1522,7 +1522,7 @@ public:
 
         CIniReader d3d9cfg(d3d9cfgPath);
         auto api = d3d9cfg.ReadInteger("MAIN", "API", 0);
-        FusionFixSettings.Set("PREF_GRAPHICSAPI", api);
+        //FusionFixSettings.Set("PREF_GRAPHICSAPI", api);
         InitializeMenuAPI();
     }
 public:
@@ -2630,32 +2630,32 @@ public:
 
                             pFont->DrawTextA(NULL, cBuffer, -1, &Rect[4], DT_NOCLIP, dColor);
                         };
-                        auto curEp = _dwCurrentEpisode ? *_dwCurrentEpisode : 0;
+                        int32_t newEpisodeID = CGame::ms_NewEpisodeIndex;
                         static char str_format_fps[] = "%02d";
                         static const D3DXCOLOR TBOGT(D3DCOLOR_XRGB(0xD7, 0x11, 0x6E));
                         static const D3DXCOLOR TLAD(D3DCOLOR_XRGB(0x6F, 0x0D, 0x0F));
                         static const D3DXCOLOR IV(CText::hasViceCityStrings() ? D3DCOLOR_XRGB(0xF5, 0x8F, 0xBE) : D3DCOLOR_XRGB(0xF0, 0xA0, 0x00));
 
-                        DrawTextOutline(pFPSFont, 10, 10, (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), str_format_fps, fps);
+                        DrawTextOutline(pFPSFont, 10, 10, (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), str_format_fps, fps);
 
                         if (bExtendedTimecycEditing)
                         {
                             auto i = 0;
 
                             static char sVolFogDensity[] = "VolFogDensity: %f";
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sVolFogDensity, CTimeCycleExt::GetVolFogDensity());
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sVolFogDensity, CTimeCycleExt::GetVolFogDensity());
 
                             static char sVolFogHeightFalloff[] = "VolFogHeightFalloff: %f";
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sVolFogHeightFalloff, CTimeCycleExt::GetVolFogHeightFalloff());
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sVolFogHeightFalloff, CTimeCycleExt::GetVolFogHeightFalloff());
 
                             static char sVolFogAltitudeTweak[] = "VolFogAltitudeTweak: %f";
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sVolFogAltitudeTweak, CTimeCycleExt::GetVolFogAltitudeTweak());
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sVolFogAltitudeTweak, CTimeCycleExt::GetVolFogAltitudeTweak());
 
                             static char sVolFogPower[] = "VolFogPower: %f";
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sVolFogPower, CTimeCycleExt::GetVolFogPower());
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sVolFogPower, CTimeCycleExt::GetVolFogPower());
 
                             static char sSSIntensity[] = "SSIntensity: %f";
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sSSIntensity, CTimeCycleExt::GetSSIntensity());
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sSSIntensity, CTimeCycleExt::GetSSIntensity());
 
                             static std::string_view modNames[] = {
                                 "noambient", "NoAmbientmult", "qwnomoon", "qw2nomoon", "Brook_S2_TC", "MH_NOMOON", "KsS1nomoon1", "KsS1nomoon2", "KsS1nomoon3", "Brook_N_gden", "Buildsite_MH1",
@@ -2682,7 +2682,7 @@ public:
                             for (const auto& it : currentTimecycleModifiers)
                             {
                                 if (it.first >= 0 && it.first < CTimeCycleModifier::ARRAY_SIZE)
-                                    DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sModifiers, modNames[it.first].data(), it.second);
+                                    DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sModifiers, modNames[it.first].data(), it.second);
                             }
                         }
                         else if (bDisplayMemoryStats)
@@ -2729,9 +2729,9 @@ public:
                             // Virtual memory is fixed size, so it does not update dynamically and can be displayed as is.
                             uint32_t CorrectedPhysical = nUsedPhysical + nMaxPhysical;
 
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sStreamingMemory, nUsedPhysical, CorrectedPhysical);
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sVirtualHeapSize, nUsedVirtual, nMaxVirtual);
-                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize* ++i), (curEp == 2) ? TBOGT : ((curEp == 1) ? TLAD : IV), sProcessMemory, nProcessMemory, nTotalProcessMemory);
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sStreamingMemory, nUsedPhysical, CorrectedPhysical);
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize * ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sVirtualHeapSize, nUsedVirtual, nMaxVirtual);
+                            DrawTextOutline(pFPSFont, 10, FLOAT(fontSize* ++i), (newEpisodeID == 2) ? TBOGT : ((newEpisodeID == 1) ? TLAD : IV), sProcessMemory, nProcessMemory, nTotalProcessMemory);
                         }
                     }
                 }

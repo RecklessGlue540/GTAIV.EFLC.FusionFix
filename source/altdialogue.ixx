@@ -156,11 +156,11 @@ std::vector<std::vector<std::tuple<std::string_view, uint32_t>>> gAltDialogueVar
 void SetAltDialogueVars(const char* name)
 {
     static auto altdialogue = FusionFixSettings.GetRef("PREF_ALTDIALOGUE");
-    auto episode = *_dwCurrentEpisode;
-    if (name && altdialogue && altdialogue->get() && *rage::scrProgram::ms_pGlobals && episode >= 0 && episode < int32_t(gAltDialogueVars.size()))
+    int32_t newEpisodeID = CGame::ms_NewEpisodeIndex; // Current may work as well? idk
+    if (name && altdialogue && altdialogue->get() && *rage::scrProgram::ms_pGlobals && newEpisodeID >= 0 && newEpisodeID < int32_t(gAltDialogueVars.size()))
     {
         auto pGlobals = *rage::scrProgram::ms_pGlobals;
-        for (auto& [script, index] : gAltDialogueVars[episode])
+        for (auto& [script, index] : gAltDialogueVars[newEpisodeID])
         {
             // On every launch, so saves that already moved a counter on (retries, older versions) get it too
             if (iequals(script, name) && index < *rage::scrProgram::ms_pGlobalsSize)

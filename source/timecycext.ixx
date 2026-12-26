@@ -440,7 +440,7 @@ public:
             pattern = find_pattern("56 E8 ? ? ? ? 83 C4 ? E8 ? ? ? ? 5F 5E 5B 8B E5 5D C3", "53 E8 ? ? ? ? 83 C4 04 E8 ? ? ? ? 8B 8C 24");
             static auto CTimeCycleInitialiseHook = safetyhook::create_mid(pattern.get_first(14), [](SafetyHookContext& regs)
             {
-                CTimeCycleExt::Initialise(currentEpisodePath() / "pc" / "data" / "timecycext.dat");
+                CTimeCycleExt::Initialise(GetCurrentDLCPath() / "pc" / "data" / "timecycext.dat");
                 CTimeCycleExt::onCTimeCycleExtInit().executeAll();
                 
                 static const auto moduleParentPath = GetModulePath(GetModuleHandleW(NULL)).parent_path();

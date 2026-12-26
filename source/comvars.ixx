@@ -2548,7 +2548,6 @@ export void* (*FindPlayerPed)(int32_t id);
 export void* (*FindPlayerVehicle)(int32_t id);
 
 export int32_t* pMenuTab;
-export int32_t* _dwCurrentEpisode;
 export void* (__stdcall* getNativeAddress)(uint32_t);
 export const char* pszCurrentCutsceneName = nullptr;
 export HWND gWnd;
@@ -2568,11 +2567,25 @@ export bool bInSniperScope = false;
 export bool bSpeedupSimRateCheat = false;
 export eCamMode nCurrentCamera = NUM_CAM_MODES;
 
-export auto currentEpisodePath() -> std::filesystem::path
+export class CGame
 {
-    static constexpr auto episodicPaths = std::array{ "", "TLAD", "TBoGT" };
+public:
+    static inline GameRef<int32_t> ms_NewEpisodeIndex;
+};
+
+export class CGameLogic
+{
+public:
+    static inline GameRef<int32_t> ms_CurrentEpisodeIndex;
+    static inline GameRef<uint32_t> GameState;
+};
+
+export auto GetCurrentDLCPath() -> std::filesystem::path
+{
+    static constexpr auto dlcPaths = std::array{ "", "TLAD", "TBoGT" };
     static const auto moduleParentPath = GetModulePath(GetModuleHandleW(NULL)).parent_path();
-    return moduleParentPath / episodicPaths[*_dwCurrentEpisode];
+
+    return moduleParentPath / dlcPaths[CGame::ms_NewEpisodeIndex];
 }
 
 export namespace phMaterialGta
@@ -2918,11 +2931,6 @@ export namespace CPhoneMgr
     bool* bDisplayMobile = nullptr;
 }
 
-export namespace CGameLogic
-{
-    int32_t* GameState = nullptr;
-}
-
 export namespace CRandom
 {
     int (__cdecl* GetRandomNumberInRange)(int a1, int a2) = nullptr;
@@ -3094,7 +3102,16 @@ public:
             }
         }
 
-        auto pattern = find_pattern("56 57 8B F9 8B 07 FF 50 08 25", "56 8B F1 8B 06 8B 50 08 57 FF D2 25");
+        auto pattern = hook::pattern("83 3D ? ? ? ? ? 0F 85 ? ? ? ? 68 ? ? ? ? 56");
+        CGame::ms_NewEpisodeIndex.SetAddress(*pattern.get_first<int32_t*>(2));
+
+        pattern = find_pattern("83 3D ? ? ? ? ? 75 ? 8B 0D ? ? ? ? E8 ? ? ? ? E8 ? ? ? ? 8B F0", "39 1D ? ? ? ? 75 ? 8B 0D ? ? ? ? E8 ? ? ? ? E8 ? ? ? ? 8B F0");
+        CGameLogic::ms_CurrentEpisodeIndex.SetAddress(*pattern.get_first<int32_t*>(2));
+
+        pattern = hook::pattern("C7 05 ? ? ? ? ? ? ? ? E8 ? ? ? ? 83 C4 ? B0 ? C3");
+        CGameLogic::GameState.SetAddress(*pattern.get_first<uint32_t*>(2));
+
+        pattern = find_pattern("56 57 8B F9 8B 07 FF 50 08 25", "56 8B F1 8B 06 8B 50 08 57 FF D2 25");
         CBaseDC::AppendAddr = pattern.get_first(0);
 
         pattern = find_pattern("53 56 57 8B 7C 24 10 FF 74 24 14", "8B 44 24 08 56 57 8B 7C 24 0C 8B F7");
@@ -3105,9 +3122,7 @@ public:
 
         pattern = find_pattern("56 8B 35 ? ? ? ? 8B 0C B5", "A1 ? ? ? ? 8B 0C 85 ? ? ? ? 8D 14 41");
         CShaderFx_PopForcedTechnique::DrawCommandAddr = pattern.get_first();
-
-        _dwCurrentEpisode = *find_pattern("83 3D ? ? ? ? ? 75 0F 6A 02", "89 35 ? ? ? ? 89 35 ? ? ? ? 6A 00 6A 01").get_first<int32_t*>(2);
-
+  
         pattern = find_pattern("F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? 8B 43 20 53", "F3 0F 10 05 ? ? ? ? F3 0F 59 44 24 ? 83 C4 04 83 7C 24");
         CTimer::fTimeStep = *pattern.get_first<float*>(4);
 
@@ -3519,9 +3534,6 @@ public:
             pattern = hook::pattern("8B 0D ? ? ? ? DB 05 ? ? ? ? 85 C9 7D ? D8 05 ? ? ? ? D8 0D");
             CReplayMgr::dword_11F704C = *pattern.get_first<uint32_t*>(2);
         }
-
-        pattern = hook::pattern("83 3D ? ? ? ? ? 53 56 57 75 ? E8 ? ? ? ? 84 C0");
-        CGameLogic::GameState = *pattern.get_first<int32_t*>(2);
 
         pattern = find_pattern("E8 ? ? ? ? 25 ? ? ? ? 66 0F 6E C8 8B 44 24", "E8 ? ? ? ? 8B 4C 24 ? 25 ? ? ? ? F3 0F 2A C0");
         CRandom::GetRandomNumberInRange = pattern.get_first<int(__cdecl)(int, int)>(0);
