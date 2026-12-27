@@ -164,9 +164,9 @@ void __cdecl sub_855640()
                 ScriptCutsceneFpsLimiter.Sync();
 
             // To avoid more softlocks with high fps
-            if (!fCutsceneFpsLimit && CCutsceneManager::ms_State)
+            if (!fCutsceneFpsLimit)
             {
-                if (*CCutsceneManager::ms_State == 9 || *CCutsceneManager::ms_State == 10)
+                if (CCutsceneManager::ms_State == 9 || CCutsceneManager::ms_State == 10)
                     LoadingFpsLimiter2.Sync();
             }
         }

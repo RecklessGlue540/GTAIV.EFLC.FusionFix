@@ -2549,7 +2549,6 @@ export void* (*FindPlayerVehicle)(int32_t id);
 
 export int32_t* pMenuTab;
 export void* (__stdcall* getNativeAddress)(uint32_t);
-export const char* pszCurrentCutsceneName = nullptr;
 export HWND gWnd;
 export RECT gRect;
 export bool bDynamicShadowsForTrees = true;
@@ -2946,22 +2945,25 @@ export namespace CRenderPhase
     int32_t* sm_pCurrent = nullptr;
 }
 
-export namespace audCutsceneAudioEntity
+export class audCutsceneAudioEntity
 {
-    int (__thiscall* GetPlayTimeMs)(uint8_t*) = nullptr;
-}
+public:
+    static inline int (__thiscall* GetPlayTimeMs)(audCutsceneAudioEntity*) = nullptr;
+};
+
+export audCutsceneAudioEntity* g_CutsceneAudioEntity = nullptr;
 
 export namespace CCutsceneManager
 {
-    uint32_t* ms_State = nullptr;
+    const char* ms_cName = nullptr;
+    GameRef<uint32_t> ms_State;
+    GameRef<float> ms_fTimePassedSinceLastAudioStart;
 
     bool IsRunning()
     {
         return ms_State != 0;
     }
-
-    float* ms_fTimePassedSinceLastAudioStart = nullptr;
-}
+};
 
 struct CStreamingInfoManager
 {
@@ -3346,9 +3348,6 @@ public:
         pattern = find_pattern("8B 15 ? ? ? ? 46 3B 72 ? 7C ? 5E", "8B 3D ? ? ? ? 8B CE FF D2 6A ? 6A ? 6A ? EB");
         pVehiclePool = *pattern.get_first<decltype(pVehiclePool)>(2);
 
-        pattern = find_pattern("68 ? ? ? ? E8 ? ? ? ? 83 C4 ? 85 C0 0F 85 ? ? ? ? F3 0F 10 3D");
-        pszCurrentCutsceneName = *pattern.get_first<const char*>(1);
-
         pattern = find_pattern("FF 35 ? ? ? ? E8 ? ? ? ? 83 C4 ? 85 C0 79", "8B 0D ? ? ? ? 53 51 E8 ? ? ? ? 83 C4 ? 84 C0");
         CMenu::m_pMenuID = *pattern.get_first<int*>(2);
 
@@ -3541,14 +3540,20 @@ public:
         pattern = find_pattern("80 3D ? ? ? ? ? 74 ? 8B 8F ? ? ? ? 85 C9", "80 3D ? ? ? ? ? 74 ? 83 BE ? ? ? ? ? 74");
         CTaskSimpleMovePlayer::ms_bDefaultNoSprintingInInteriors = *pattern.get_first<bool*>(2);
       
-        pattern = hook::pattern("83 3D ? ? ? ? ? 75 ? 83 F8 ? 75 ? F3 0F 10 05 ? ? ? ? EB");
-        CCutsceneManager::ms_State = *pattern.get_first<uint32_t*>(2);
+        pattern = find_pattern("BA ? ? ? ? 57 8B CE", "BA ? ? ? ? 8B C5");
+        CCutsceneManager::ms_cName = *pattern.get_first<const char*>(1);
 
-        pattern = find_pattern("0F B6 81 ? ? ? ? 40", "0F B6 91 ? ? ? ? 83 C2");
-        audCutsceneAudioEntity::GetPlayTimeMs = (decltype(audCutsceneAudioEntity::GetPlayTimeMs))pattern.get_first(0);
+        pattern = find_pattern("C7 05 ? ? ? ? ? ? ? ? 84 DB 88 1D ? ? ? ? C7 05 ? ? ? ? ? ? ? ? C6 05 ? ? ? ? ? 0F 94 05 ? ? ? ? 5B", "C7 05 ? ? ? ? ? ? ? ? 8A 44 24 ? 3A C3");
+        CCutsceneManager::ms_State.SetAddress(*pattern.get_first<uint32_t*>(2));
 
         pattern = find_pattern("F3 0F 5C 05 ? ? ? ? 0F 2F D0 76 ? 5F", "F3 0F 5C 05 ? ? ? ? 0F 2F E8 76 ? F3 0F 11 2F");
-        CCutsceneManager::ms_fTimePassedSinceLastAudioStart = *pattern.get_first<float*>(4);
+        CCutsceneManager::ms_fTimePassedSinceLastAudioStart.SetAddress(*pattern.get_first<float*>(4));
+
+        pattern = find_pattern("0F B6 81 ? ? ? ? 40", "0F B6 91 ? ? ? ? 83 C2 ? 83 C8 ? 81 E2 ? ? ? ? 79 ? 4A");
+        audCutsceneAudioEntity::GetPlayTimeMs = (decltype(audCutsceneAudioEntity::GetPlayTimeMs))pattern.get_first(0);
+
+        pattern = hook::pattern("B9 ? ? ? ? E8 ? ? ? ? 83 F8 ? 75 ? 0B C0");
+        g_CutsceneAudioEntity = *pattern.get_first<audCutsceneAudioEntity*>(1);
 
         pattern = find_pattern("B9 ? ? ? ? A3 ? ? ? ? C6 05 ? ? ? ? ? C6 05", "B9 ? ? ? ? A3 ? ? ? ? 88 1D");
         CStreamingEngine::ms_info = *pattern.get_first<CStreamingInfoManager*>(1);

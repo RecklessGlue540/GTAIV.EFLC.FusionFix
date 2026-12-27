@@ -10,7 +10,6 @@ import comvars;
 import natives;
 import settings;
 
-uint8_t* g_CutsceneAudioEntity = nullptr;
 int* pGetTimeStepStaticsInitGuard = nullptr;
 
 bool LostFocusResyncTimerActive = false;
@@ -74,7 +73,7 @@ namespace CCutsceneManager
                 GT06_AA_rate1 = 0.0058823531f;
             }
 
-            if (!_stricmp(pszCurrentCutsceneName, "e2_int"))
+            if (_stricmp(CCutsceneManager::ms_cName, "e2_int") != 0)
             {
                 float PlayTimeSec = PlayTimeMs * 0.001f;
 
@@ -89,7 +88,7 @@ namespace CCutsceneManager
                 if ((PlayTimeSec - e2_int_time2) >= 0.0f)
                     AudioTimeOffset = e2_int_offset2;
             }
-            else if (!_stricmp(pszCurrentCutsceneName, "GT06_AA"))
+            else if (_stricmp(CCutsceneManager::ms_cName, "GT06_AA") != 0)
             {
                 float PlayTimeSec = PlayTimeMs * 0.001f;
 
@@ -165,7 +164,7 @@ namespace CCutsceneManager
         if (CutsceneAudioSync->get() == 2 || LostFocusResyncTimerActive)
         {
             // Vanilla code, only desyncs during section changes and fading
-            if (*CCutsceneManager::ms_State != 8)
+            if (CCutsceneManager::ms_State != 8)
             {
                 OutTimeMs = (*CTimer::m_gameTime * 1000.0f) + InTimeMs;
             }
@@ -175,7 +174,7 @@ namespace CCutsceneManager
             }
             else
             {
-                OutTimeMs = (float)AudioTimeMs - *CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
+                OutTimeMs = (float)AudioTimeMs - CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
                 if (OutTimeMs < 0.0f)
                     OutTimeMs = 0.0f;
             }
@@ -184,7 +183,7 @@ namespace CCutsceneManager
         {
             // Flipped vanilla code, only syncs during section changes and fading
             // NOTE: This may cause visible stutter, perhaps even half refresh frame drops (Sometimes) when sections change.
-            if (*CCutsceneManager::ms_State == 8)
+            if (CCutsceneManager::ms_State == 8)
             {
                 OutTimeMs = (*CTimer::m_gameTime * 1000.0f) + InTimeMs;
             }
@@ -194,7 +193,7 @@ namespace CCutsceneManager
             }
             else
             {
-                OutTimeMs = (float)AudioTimeMs - *CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
+                OutTimeMs = (float)AudioTimeMs - CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
                 if (OutTimeMs < 0.0f)
                     OutTimeMs = 0.0f;
             }
@@ -212,7 +211,7 @@ namespace CCutsceneManager
             }
             else
             {
-                OutTimeMs = (float)AudioTimeMs - *CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
+                OutTimeMs = (float)AudioTimeMs - CCutsceneManager::ms_fTimePassedSinceLastAudioStart;
                 if (OutTimeMs < 0.0f)
                     OutTimeMs = 0.0f;
             }
@@ -318,9 +317,6 @@ public:
 
             // Cutscene animation-audio sync adjustments
             {
-                pattern = hook::pattern("B9 ? ? ? ? F3 0F 11 44 24 ? E8 ? ? ? ? 83 3D");
-                g_CutsceneAudioEntity = *pattern.get_first<uint8_t*>(1);
-
                 pattern = hook::pattern("8B 0D ? ? ? ? F6 C1 ? 75 ? 83 C9 ? 89 0D ? ? ? ? C7 05");
                 if (!pattern.empty())
                 {

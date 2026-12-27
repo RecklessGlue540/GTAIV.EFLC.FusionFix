@@ -788,7 +788,7 @@ public:
                         const bool IsEmissiveShader = regs.edi == 5 || regs.edi == 4;
                         const float CameraHeight = *(float*)(*CRenderPhase::sm_pCurrent + 0x128 /* CRenderPhase::m_grcViewport1::m_CameraMatrix::d::z */);
 
-                        if (!_stricmp(pszCurrentCutsceneName, "intro"))
+                        if (_stricmp(CCutsceneManager::ms_cName, "intro") != 0)
                         {
                             return_to(loc_AE39CD);
                         }
