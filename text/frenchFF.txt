@@ -70,8 +70,8 @@ Flou de mouvement
 [Bloom]
 Effets de bloom
 
-[Console Gamma]
-Gamma des consoles
+[Gamma]
+Gamma
 
 [Auto Exposure]
 Exposition automatique des consoles

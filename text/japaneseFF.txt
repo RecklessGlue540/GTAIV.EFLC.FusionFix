@@ -70,8 +70,8 @@ Raw Input
 [Bloom]
 ブルーム効果
 
-[Console Gamma]
-コンソール風のガンマ
+[Gamma]
+ガンマ
 
 [Auto Exposure]
 コンソール風の自動露出

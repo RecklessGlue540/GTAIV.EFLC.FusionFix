@@ -14,6 +14,7 @@ import shaders;
 
 #define IDR_FXAA                                 101
 #define IDR_SMAA                                 102
+
 #define IDR_AreaTex                              103
 #define IDR_SearchTex                            104
 #define IDR_bluenoisevolume                      105
@@ -22,15 +23,8 @@ import shaders;
 #define IDR_dof_coc_ps                           111
 #define IDR_depth_of_field_tent_ps               113
 #define IDR_stipple_filter_ps                    116
-#define IDR_DeferredShadowGen_ps                 117
-#define IDR_deferred_lighting_PS1                118
-#define IDR_deferred_lighting_PS2                119
-#define IDR_SSAO_gen_ps                          120
-#define IDR_SSAO_blend_ps                        121
 
-#define IDR_DeferredShadowBlur                   126
 #define IDR_SunShafts_PS                         127
-#define IDR_CascadeAtlasGen                      128
 
 #define IDR_Blit_PS                              129
 

@@ -70,8 +70,8 @@ Bewegungsunschärfe
 [Bloom]
 Bloom-Effekt
 
-[Console Gamma]
-Konsolengamma
+[Gamma]
+Gamma
 
 [Auto Exposure]
 Konsolen-Belichtungsautomatik

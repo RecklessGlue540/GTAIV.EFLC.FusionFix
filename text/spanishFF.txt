@@ -70,8 +70,8 @@ Desenfoque de movimiento
 [Bloom]
 Resplandor
 
-[Console Gamma]
-Gamma de consola
+[Gamma]
+Gamma
 
 [Auto Exposure]
 Exposición automática de consola

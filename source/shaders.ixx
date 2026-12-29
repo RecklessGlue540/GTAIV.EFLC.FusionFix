@@ -303,8 +303,8 @@ public:
                 {
                     regs.xmm0.f32[0] = *rage__CPostFX__sm_contrastFrontEnd;
 
-                    static auto ConsoleGamma = FusionFixSettings.GetRef("PREF_CONSOLE_GAMMA");
-                    if (ConsoleGamma->get() == 1 && regs.xmm0.f32[0] < 1.3f)
+                    static auto Gamma = FusionFixSettings.GetRef("PREF_GAMMA");
+                    if (Gamma->get() == 1 && regs.xmm0.f32[0] < 1.3f)
                         regs.xmm0.f32[0] += 0.06f;
 
                     regs.xmm0.f32[0] *= regs.xmm6.f32[0];

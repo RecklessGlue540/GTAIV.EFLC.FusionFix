@@ -70,8 +70,8 @@ Logitech LightSync RGB
 [Bloom]
 Свечение
 
-[Console Gamma]
-Консольная гамма
+[Gamma]
+Гамма
 
 [Auto Exposure]
 Автоэкспозиция консоли

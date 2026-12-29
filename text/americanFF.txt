@@ -70,8 +70,8 @@ Motion Blur
 [Bloom]
 Bloom
 
-[Console Gamma]
-Console Gamma
+[Gamma]
+Gamma
 
 [Auto Exposure]
 Console Auto Exposure

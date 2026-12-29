@@ -1,4 +1,3 @@
-float4 globalScreenSize : register(c44);
 texture2D InputTex2D;
 
 sampler2D FrameBufferSampler
@@ -12,12 +11,14 @@ sampler2D FrameBufferSampler
     MagFilter = Linear;
 };
 
-void VSMain(in float4 iPosition : POSITION, in float2 iTexcoord : TEXCOORD0,
+// We use a pre-transformed vertex screen quad (XYZRHW) directly in CPU code since it's easier, so we no longer need a vertex shader.
+// To use this shader for whatever reason, uncomment it, set VertexShader in both passes at the end to 'compile vs_3_0 VSMain()', and change the CPU code screen quad to use clip-space XYZ vertices.
+/*void VSMain(in float4 iPosition : POSITION, in float2 iTexcoord : TEXCOORD0,
             out float4 oPosition : POSITION, out float2 oTexcoord : TEXCOORD0)
 {
     oPosition = iPosition;
     oTexcoord = iTexcoord;
-}
+}*/
 
 // Many XBOX 360 games, such as Grand Theft Auto IV and Saints Row 2, use these mismatched functions to apply a contrast boost to the image.
 // Even some modern games still make use of them, like Ghost of Tsushima.
@@ -39,23 +40,11 @@ float3 Rec709Encode(float3 color)
     return (color >= 0.018f) ? powerSection : linearSection;
 }
 
-// Low-discrepancy grid dither
-// https://blog.demofox.org/2022/02/01/two-low-discrepancy-grids-plus-shaped-sampling-ldg-and-r2-ldg/
-float R2LDG(float2 pos)
-{
-    return frac(dot(pos, float2(0.754877666247f, 0.569840290998f)));
-}
-
 float4 PSMain_BlitXenonGamma(float2 uv : TEXCOORD0) : COLOR0
 {
     float4 color = tex2D(FrameBufferSampler, uv);
 
     color.rgb = Rec709Encode(SRGBDecode(color.rgb));
-
-    float noise = R2LDG(globalScreenSize.xy * uv);
-    noise -= 0.5f;
-
-    color.rgb += noise * (1.0f / 255.0f);
 
     return color;
 }
@@ -67,11 +56,6 @@ float4 PSMain_BlitCellGamma(float2 uv : TEXCOORD0) : COLOR0
     float3 clampedColor = max(color.rgb, 0.0f);
     color.rgb = pow(clampedColor, 1.2f);
 
-    float noise = R2LDG(globalScreenSize.xy * uv);
-    noise -= 0.5f;
-
-    color.rgb += noise * (1.0f / 255.0f);
-
     return color;
 }
 
@@ -79,7 +63,7 @@ technique BlitXenonGamma
 {
     pass P0
     {
-        VertexShader = compile vs_3_0 VSMain();
+        VertexShader = NULL; // See the note above VSMain
         PixelShader = compile ps_3_0 PSMain_BlitXenonGamma();
 
         ZEnable = 0;
@@ -96,7 +80,7 @@ technique BlitCellGamma
 {
     pass P0
     {
-        VertexShader = compile vs_3_0 VSMain();
+        VertexShader = NULL; // See the note above VSMain
         PixelShader = compile ps_3_0 PSMain_BlitCellGamma();
 
         ZEnable = 0;
