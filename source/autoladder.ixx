@@ -20,7 +20,7 @@ namespace CTaskComplexClimbLadder
     static injector::hook_back<int(__cdecl*)(int, DWORD*, char)> hbScanForLadderToClimb;
     static int __cdecl ScanForLadderToClimb(int a1, DWORD* a2, char a3)
     {
-        if (*CTimer::m_snTimeInMilliseconds - nLastLadderExitTime < nRegrabCooldownMs)
+        if (CTimer::GetTimeInMilliseconds() - nLastLadderExitTime < nRegrabCooldownMs)
             return 0;
 
         fLadderScanRadius = fAutoClimbRadius;
@@ -80,7 +80,7 @@ public:
             pattern = find_pattern("56 57 8B 7C 24 ? 57 8B F1 E8 ? ? ? ? 57 8B CE E8 ? ? ? ? 8B 8F", "56 8B 74 24 ? 57 56 8B F9 E8 ? ? ? ? 56 8B CF E8 ? ? ? ? 8B 8E");
             static auto CTaskSimpleClimbLadder__CleanUpBeforeExit_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
             {
-                nLastLadderExitTime = *CTimer::m_snTimeInMilliseconds;
+                nLastLadderExitTime = CTimer::GetTimeInMilliseconds();
             });
         };
     }

@@ -68,7 +68,7 @@ namespace CPhysics
         CPhysics::ResetNumPoolGameCollisions();
 
         // Correct halved time slices by timestep (Earlier than vanilla, i.e. not inside the function inputs anymore)
-        float v3 = *CTimer::fTimeStep * (1.0f / (float)*CPhysics::ms_NumTimeSlices);
+        float v3 = CTimer::GetTimeStep() * (1.0f / (float)*CPhysics::ms_NumTimeSlices);
 
         // Add a cheat to speed up the simulation rate by 2x. Can be pretty fun.
         if (bSpeedupSimRateCheat)
@@ -94,13 +94,13 @@ namespace CWater
     SafetyHookInline shAddToDynamicWaterSpeed = {};
     void __cdecl AddToDynamicWaterSpeed(int a1, int a2, float a3, char a4)
     {
-        return shAddToDynamicWaterSpeed.unsafe_ccall(a1, a2, a3 * (*CTimer::fTimeStep / (1.0f / 30.0f)), a4);
+        return shAddToDynamicWaterSpeed.unsafe_ccall(a1, a2, a3 * (CTimer::GetTimeStep() / (1.0f / 30.0f)), a4);
     }
 
     SafetyHookInline shModifyDynamicWaterSpeed = {};
     void __cdecl ModifyDynamicWaterSpeed(int a1, int a2, float a3, float a4, char a5)
     {
-        return shModifyDynamicWaterSpeed.unsafe_ccall(a1, a2, a3, a4 * (*CTimer::fTimeStep / (1.0f / 30.0f)), a5);
+        return shModifyDynamicWaterSpeed.unsafe_ccall(a1, a2, a3, a4 * (CTimer::GetTimeStep() / (1.0f / 30.0f)), a5);
     }
 }
 
@@ -118,7 +118,7 @@ namespace CPedIntelligence
 
         // Check a 30hz accumulator before calling CPedIntelligence::ProcessStaticCounter, which increments the task attempt counter.
         // Some CTasks check this attempt counter against a hardcoded limit of 30. At higher frame rates these attempts occur faster, causing them to hit the limit early and abort the task.
-        PIExt->m_fTimeStepAccumulator += *CTimer::fTimeStep;
+        PIExt->m_fTimeStepAccumulator += CTimer::GetTimeStep();
 
         while (PIExt->m_fTimeStepAccumulator >= (1.0f / 30.0f))
         {
@@ -263,8 +263,8 @@ namespace CHandShaker
         float v2 = *(_this + 18);
         float v3 = *(_this + 36);
 
-        float v4 = *CTimer::fCamTimeStep * 30.0f;
-        float v5 = *CTimer::fCamTimeStep * 30.0f;
+        float v4 = CTimer::GetCamTimeStep() * 30.0f;
+        float v5 = CTimer::GetCamTimeStep() * 30.0f;
         if (*CReplayMgr::dword_11F7060 == 1 || *CReplayMgr::dword_12088B4 != (HANDLE)-1 || *CReplayMgr::dword_1037720 == 18)
         {
             v4 = (float)((float)(uint32_t)*CReplayMgr::dword_11F704C * 0.001f) * 30.0f;
@@ -273,7 +273,7 @@ namespace CHandShaker
 
         // Check a 30hz accumulator against the random noise generators and impulse accumulators, fixing their fps dependency.
         static float v6 = 0.0f;
-        float v7 = *CTimer::fTimeStep;
+        float v7 = CTimer::GetCamTimeStep();
 
         v6 += v7;
 
@@ -525,7 +525,7 @@ namespace CCamFollowVehicle
 
         // The original function updates the spring simulation just by CTimer::fTimeStep, which naturally causes fps dependencies.
         // Check a 30hz accumulator against the spring simulation, replace the old timestep usage with fixed 30fps values and interpolate the result later to gain back the lost smoothness.
-        CFVExt->m_fTimeStepAccumulator += *CTimer::fTimeStep;
+        CFVExt->m_fTimeStepAccumulator += CTimer::GetTimeStep();
 
         while (CFVExt->m_fTimeStepAccumulator >= v0)
         {
@@ -625,14 +625,14 @@ namespace CCamFollowVehicle
             f = 3.0f;
         }
 
-        return shProcessHandBrakeSwing.unsafe_fastcall<double>(_this, edx, a2, a3) * (*CTimer::fTimeStep / (1.0f / 30.0f)) * f;
+        return shProcessHandBrakeSwing.unsafe_fastcall<double>(_this, edx, a2, a3) * (CTimer::GetTimeStep() / (1.0f / 30.0f)) * f;
     }
 }
 
 injector::hook_back<decltype(&Natives::SlideObject)> hbSLIDE_OBJECT;
 bool __cdecl NATIVE_SLIDE_OBJECT_1(Object object, float x, float y, float z, float xs, float ys, float zs, bool flag)
 {
-    float f = *CTimer::fTimeStep / (1.0f / 30.0f);
+    float f = (CTimer::GetTimeStep() / (1.0f / 30.0f));
 
     return hbSLIDE_OBJECT.fun(object, x, y, z, xs * f, ys * f, zs * f, flag);
 }
@@ -640,7 +640,7 @@ bool __cdecl NATIVE_SLIDE_OBJECT_1(Object object, float x, float y, float z, flo
 SafetyHookInline shNATIVE_SLIDE_OBJECT = {};
 bool __cdecl NATIVE_SLIDE_OBJECT_2(Object object, float x, float y, float z, float xs, float ys, float zs, bool flag)
 {
-    float f = *CTimer::fTimeStep / (1.0f / 30.0f);
+    float f = (CTimer::GetTimeStep() / (1.0f / 30.0f));
 
     return shNATIVE_SLIDE_OBJECT.unsafe_ccall<bool>(object, x, y, z, xs * f, ys * f, zs * f, flag);
 }
@@ -781,7 +781,7 @@ public:
                 {
                     static auto CVehicleFx__UpdateFxHeliDownwash_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        float f = std::min(*CTimer::fTimeStep / (1.0f / 30.0f), 1.0f);
+                        float f = std::min((CTimer::GetTimeStep() / (1.0f / 30.0f)), 1.0f);
 
                         regs.edi = std::max((int)((float)regs.edi / f), 1);
                     });
@@ -791,7 +791,7 @@ public:
                     pattern = hook::pattern("F7 F1 85 D2 75 ? D9 44 24");
                     static auto CVehicleFx__UpdateFxHeliDownwash_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        float f = std::min(*CTimer::fTimeStep / (1.0f / 30.0f), 1.0f);
+                        float f = std::min((CTimer::GetTimeStep() / (1.0f / 30.0f)), 1.0f);
 
                         regs.ecx = std::max((int)((float)regs.ecx / f), 1);
                     });
@@ -801,7 +801,7 @@ public:
                 pattern = hook::pattern("F7 F1 85 D2 75 ? 8B 45");
                 static auto CWaterFx__RegisterWakePoint_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                 {
-                    float f = std::min(*CTimer::fTimeStep / (1.0f / 30.0f), 1.0f);
+                    float f = std::min((CTimer::GetTimeStep() / (1.0f / 30.0f)), 1.0f);
 
                     regs.ecx = std::max((int)((float)regs.ecx / f), 1);
                 });
@@ -810,7 +810,7 @@ public:
                 pattern = find_pattern("F7 F1 85 D2 0F 85 ? ? ? ? FF 74 24", "F7 F1 85 D2 0F 85 ? ? ? ? 8B 54 24");
                 static auto CBuoyancy__ProcessSplashVfx_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                 {
-                    float f = std::min(*CTimer::fTimeStep / (1.0f / 30.0f), 1.0f);
+                    float f = std::min((CTimer::GetTimeStep() / (1.0f / 30.0f)), 1.0f);
 
                     regs.ecx = std::max((int)((float)regs.ecx / f), 1);
                 });
@@ -851,7 +851,7 @@ public:
                     injector::MakeNOP(pattern.get_first(0), 8, true);
                     static auto CAutomobile__ProcessControlInputs_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        regs.xmm1.f32[0] += *(float*)(regs.edi + 0x1084) * *CTimer::fTimeStep / (1.0f / 30.0f);
+                        regs.xmm1.f32[0] += *(float*)(regs.edi + 0x1084) * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                     });
                 }
                 else
@@ -860,7 +860,7 @@ public:
                     injector::MakeNOP(pattern.get_first(0), 8, true);
                     static auto CAutomobile__ProcessControlInputs_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        regs.xmm0.f32[0] += *(float*)(regs.esi + 0x10D4) * *CTimer::fTimeStep / (1.0f / 30.0f);
+                        regs.xmm0.f32[0] += *(float*)(regs.esi + 0x10D4) * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                     });
                 }
 
@@ -872,7 +872,7 @@ public:
                     injector::MakeNOP(pattern.get_first(0), 8, true);
                     static auto CBike__ProcessControlInputs_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        regs.xmm2.f32[0] *= *dword_FE8830 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                        regs.xmm2.f32[0] *= *dword_FE8830 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                     });
                 }
                 else
@@ -882,7 +882,7 @@ public:
                     injector::MakeNOP(pattern.get_first(0), 8, true);
                     static auto CBike__ProcessControlInputs_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        regs.xmm0.f32[0] *= *dword_D95B68 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                        regs.xmm0.f32[0] *= *dword_D95B68 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                     });
                 }
             }
@@ -932,7 +932,7 @@ public:
                     injector::MakeNOP(pattern.get_first(0), 8, true);
                     static auto CCamAimWeapon__AimFree_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                     {
-                        regs.xmm2.f32[0] = 1.0f - powf(1.0f - *dword_FE8830, *CTimer::fTimeStep / (1.0f / 30.0f));
+                        regs.xmm2.f32[0] = 1.0f - powf(1.0f - *dword_FE8830, (CTimer::GetTimeStep() / (1.0f / 30.0f)));
                     });
 
                     // Melee
@@ -943,7 +943,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CCamAimWeapon__AimFree_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm1.f32[0] *= 1.0f - powf(1.0f - *dword_FE8830, *CTimer::fTimeStep / (1.0f / 30.0f));
+                            regs.xmm1.f32[0] *= 1.0f - powf(1.0f - *dword_FE8830, (CTimer::GetTimeStep() / (1.0f / 30.0f)));
                         });
                     }
                     else
@@ -953,7 +953,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CCamAimWeapon__AimFree_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm0.f32[0] *= 1.0f - powf(1.0f - *dword_DB6F80, *CTimer::fTimeStep / (1.0f / 30.0f));
+                            regs.xmm0.f32[0] *= 1.0f - powf(1.0f - *dword_DB6F80, (CTimer::GetTimeStep() / (1.0f / 30.0f)));
                         });
                     }
                 }
@@ -971,7 +971,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__ApplyCollisionInternal_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm2.f32[0] *= *dword_FE8830 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm2.f32[0] *= *dword_FE8830 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -982,7 +982,7 @@ public:
                         {
                             void operator()(injector::reg_pack& regs)
                             {
-                                float f = *dword_D95B68 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                                float f = *dword_D95B68 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
 
                                 _asm { fmul dword ptr [f] };
                             }
@@ -996,7 +996,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 4, true);
                         static auto CHeli__ApplyCollisionInternal_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm2.f32[0] *= regs.xmm0.f32[0] * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm2.f32[0] *= regs.xmm0.f32[0] * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1006,7 +1006,7 @@ public:
                         {
                             void operator()(injector::reg_pack& regs)
                             {
-                                float f = *CTimer::fTimeStep / (1.0f / 30.0f);
+                                float f = (CTimer::GetTimeStep() / (1.0f / 30.0f));
 
                                 _asm
                                 {
@@ -1029,7 +1029,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__ApplyCollisionInternal_Hook3 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm1.f32[0] *= *dword_FE8AE0 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm1.f32[0] *= *dword_FE8AE0 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1040,7 +1040,7 @@ public:
                         {
                             void operator()(injector::reg_pack& regs)
                             {
-                                float f = *flt_D7A9C8 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                                float f = *flt_D7A9C8 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
 
                                 _asm { fmul dword ptr [f] };
                             }
@@ -1057,7 +1057,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__PreRender_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm0.f32[0] *= *dword_1046AF0 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm0.f32[0] *= *dword_1046AF0 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1067,7 +1067,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__PreRender_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm2.f32[0] *= *dword_F46598 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm2.f32[0] *= *dword_F46598 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
 
@@ -1078,7 +1078,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__PreRender_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm3.f32[0] *= *dword_1046AF4 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm3.f32[0] *= *dword_1046AF4 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1088,7 +1088,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CHeli__PreRender_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm1.f32[0] *= *dword_F46594 * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm1.f32[0] *= *dword_F46594 * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                 }
@@ -1240,7 +1240,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CRadarNY__UpdateTask_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm2.f32[0] += *CRadar__fRange * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm2.f32[0] += *CRadar__fRange * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1250,7 +1250,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CRadarNY__UpdateTask_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm1.f32[0] += *CRadar__fRange * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm1.f32[0] += *CRadar__fRange * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
 
@@ -1262,7 +1262,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CRadarNY__UpdateTask_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm2.f32[0] -= *CRadar__fRange * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm2.f32[0] -= *CRadar__fRange * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                     else
@@ -1272,7 +1272,7 @@ public:
                         injector::MakeNOP(pattern.get_first(0), 8, true);
                         static auto CRadarNY__UpdateTask_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            regs.xmm1.f32[0] -= *CRadar__fRange * *CTimer::fTimeStep / (1.0f / 30.0f);
+                            regs.xmm1.f32[0] -= *CRadar__fRange * (CTimer::GetTimeStep() / (1.0f / 30.0f));
                         });
                     }
                 }

@@ -154,18 +154,6 @@ Kamera bei Zaunklettern & Fahrzeugklauen
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Synchronen Ton in Zwischensequenzen erzwingen
-
-[CutscAudioSync0]
-Synchroner Zwischensequenz-Ton - Aus
-
-[CutscAudioSync1]
-Synchroner Zwischensequenz-Ton - Alternativ
-
-[CutscAudioSync2]
-Synchroner Zwischensequenz-Ton - An
-
 [Turn Indicators]
 Blinker
 

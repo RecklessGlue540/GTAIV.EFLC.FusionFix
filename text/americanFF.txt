@@ -154,18 +154,6 @@ Fence Climb & Car Jack Camera
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Cutscene Audio Sync
-
-[CutscAudioSync0]
-Cutscene Audio Sync - Off
-
-[CutscAudioSync1]
-Cutscene Audio Sync - Alternative
-
-[CutscAudioSync2]
-Cutscene Audio Sync - On
-
 [Turn Indicators]
 Turn Indicators
 

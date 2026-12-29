@@ -238,7 +238,7 @@ bool IsBlinkingNeeded(int BlinkType)
             return false;
     }
 
-    return *CTimer::m_snTimeInMilliseconds % (nOnDuration + nOffDuration) < nOnDuration;
+    return CTimer::GetTimeInMilliseconds() % (nOnDuration + nOffDuration) < nOnDuration;
 }
 
 constexpr uint32_t NUM_HOURS = 11;
@@ -539,9 +539,9 @@ void RegisterLODLights()
                 // Blinking light
                 static float blinking = 1.0f;
                 if (IsBlinkingNeeded(lamppost.nCoronaShowMode))
-                    blinking -= *CTimer::fTimeStep / 1000.0f;
+                    blinking -= (CTimer::GetTimeStep() / 1000.0f);
                 else
-                    blinking += *CTimer::fTimeStep / 1000.0f;
+                    blinking += (CTimer::GetTimeStep() / 1000.0f);
 
                 blinking = std::clamp(blinking, 0.0f, 1.0f);
                 finalAlpha *= blinking;

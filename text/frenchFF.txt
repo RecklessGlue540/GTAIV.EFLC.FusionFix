@@ -154,18 +154,6 @@ Caméra escalade et vol de véhicule
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Synchronisation audio des cinématiques
-
-[CutscAudioSync0]
-Synchronisation audio des cinématiques - Désactivée
-
-[CutscAudioSync1]
-Synchronisation audio des cinématiques - Alternative
-
-[CutscAudioSync2]
-Synchronisation audio des cinématiques - Activée
-
 [Turn Indicators]
 Clignotants
 

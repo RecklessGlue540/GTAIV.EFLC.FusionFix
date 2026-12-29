@@ -30,7 +30,7 @@ public:
         f075 = 0.75f * DEFAULT_ASPECT_RATIO / SCREEN_ASPECT_RATIO;
         f01152 = 1152.0f * DEFAULT_ASPECT_RATIO / SCREEN_ASPECT_RATIO;
 
-        if (bordersTimer < (*CTimer::m_snTimeInMilliseconds))
+        if (bordersTimer < CTimer::GetTimeInMilliseconds())
             bordersMult = -5.0f;
     }
 
@@ -82,8 +82,8 @@ public:
             CSprite2d__DrawRect(rect, col);
         }
 
-        bordersTimer = (*CTimer::m_snTimeInMilliseconds) + 500;
-        bordersMult += 2.0f * (*CTimer::fTimeStep);
+        bordersTimer = CTimer::GetTimeInMilliseconds() + 500;
+        bordersMult += 2.0f * CTimer::GetTimeStep();
         if (bordersMult >= 1.0f)
             bordersMult = 1.0f;
 

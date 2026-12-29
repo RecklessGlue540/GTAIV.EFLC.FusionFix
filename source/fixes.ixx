@@ -81,7 +81,7 @@ namespace CRadarNY
     bool sub_5DCA80()
     {
         static uint32_t ZoomOutEndTime = 0;
-        uint32_t CurrentTime = *CTimer::m_snTimeInMilliseconds;
+        uint32_t CurrentTime = CTimer::GetTimeInMilliseconds();
 
         // Call the original function to check the zoom key state
         if (hbsub_5DCA80.fun())
@@ -127,7 +127,7 @@ namespace CHeli
         // Check if a searchlight is active
         if (*(int8_t*)((uintptr_t)_this + 8044) != 0 && *(float*)((uintptr_t)_this + 8036) > 0.0f && *(int8_t*)((uintptr_t)_this + 8240) == 0)
         {
-            uint32_t CurrentTime = *CTimer::m_snTimeInMilliseconds;
+            uint32_t CurrentTime = CTimer::GetTimeInMilliseconds();
 
             // A helicopter can acquire the lock if:
             // - No one has it (pActiveSearchlight is nullptr)
@@ -466,7 +466,7 @@ public:
                 static auto ShouldCenter = [&](uint32_t& DelayTime, int DelaySetting, bool IsUsingPad) -> bool
                 {
                     static uint32_t LastTime = 0;
-                    uint32_t CurrentTime = *CTimer::m_snTimeInMilliseconds;
+                    uint32_t CurrentTime = CTimer::GetTimeInMilliseconds();
 
                     if (CurrentTime < LastTime)
                         DelayTime = 0;
@@ -788,7 +788,7 @@ public:
                         const bool IsEmissiveShader = regs.edi == 5 || regs.edi == 4;
                         const float CameraHeight = *(float*)(*CRenderPhase::sm_pCurrent + 0x128 /* CRenderPhase::m_grcViewport1::m_CameraMatrix::d::z */);
 
-                        if (_stricmp(CCutsceneManager::ms_cName, "intro") != 0)
+                        if (_stricmp(CCutsceneManager::ms_cName, "intro") == 0)
                         {
                             return_to(loc_AE39CD);
                         }

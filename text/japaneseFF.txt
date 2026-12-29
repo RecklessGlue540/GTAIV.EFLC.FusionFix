@@ -154,18 +154,6 @@ FPSリミッター
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-カットシーンの音声同期
-
-[CutscAudioSync0]
-カットシーンの音声同期 - オフ
-
-[CutscAudioSync1]
-カットシーンの音声同期 - 代替案
-
-[CutscAudioSync2]
-カットシーンの音声同期 - オン
-
 [Turn Indicators]
 ウィンカー
 

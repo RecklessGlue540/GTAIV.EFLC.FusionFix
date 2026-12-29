@@ -154,18 +154,6 @@ Telecamera scavalcamenti e furti d'auto
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Sincronizzazione audio cinematiche
-
-[CutscAudioSync0]
-Sincronizzazione audio cinematiche - No
-
-[CutscAudioSync1]
-Sincronizzazione audio cinematiche - Alternativa
-
-[CutscAudioSync2]
-Sincronizzazione audio cinematiche - Sì
-
 [Turn Indicators]
 Indicatori di direzione
 

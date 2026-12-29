@@ -154,18 +154,6 @@ Cámara al trepar vallas y robar coches
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Sincronizar audio durante las escenas cinemáticas
-
-[CutscAudioSync0]
-Sincronizar audio durante las escenas cinemáticas - No
-
-[CutscAudioSync1]
-Sincronizar audio durante las escenas cinemáticas - Alternativo
-
-[CutscAudioSync2]
-Sincronizar audio durante las escenas cinemáticas - Sí
-
 [Turn Indicators]
 Indicadores de giro
 

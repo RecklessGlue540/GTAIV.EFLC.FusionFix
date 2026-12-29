@@ -325,7 +325,7 @@ namespace AirborneRagdoll
             return;
         }
 
-        const uint32_t now = static_cast<uint32_t>(*CTimer::m_snTimeInMilliseconds);
+        const uint32_t now = CTimer::GetTimeInMilliseconds();
         ProcessPostActivationEffects(ped, pedHandle, now);
 
         const bool jumpActive = CPed::ComparePedTasks(ped, TaskID::TaskComplexJump);

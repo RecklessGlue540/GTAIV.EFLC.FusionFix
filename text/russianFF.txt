@@ -154,18 +154,6 @@ Logitech LightSync RGB
 [FE_STEAMPAD]
 Steam Controller
 
-[CutscAudioSync]
-Синхронизация аудио катсцен
-
-[CutscAudioSync0]
-Синхронизация аудио катсцен - Откл
-
-[CutscAudioSync1]
-Синхронизация аудио катсцен - Альтернативный
-
-[CutscAudioSync2]
-Синхронизация аудио катсцен - Вкл
-
 [Turn Indicators]
 Указатели поворота
 

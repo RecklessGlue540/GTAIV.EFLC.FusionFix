@@ -2991,18 +2991,54 @@ export namespace CStreamingEngine
     CStreamingInfoManager* ms_info = nullptr;
 }
 
+export class CTimeSet
+{
+    friend class CTimer;
+
+public:
+    uint32_t GetTimeInMilliseconds() { return m_Time; }
+	uint32_t GetPrevElapsedTimeInMilliseconds() { return m_TimePrevious; }
+	float GetTimeStep() { return m_StepInSeconds; }
+	float GetInvTimeStep() { return m_InvStep; }
+
+protected:
+    uint32_t m_Time;
+    uint32_t m_TimePrevious;
+    float m_StepInSeconds;
+    float m_InvStep;
+};
+
+VALIDATE_SIZE(CTimeSet, 0x10);
+
 export class CTimer
 {
 public:
-    static inline float* fTimeStep;
-    static inline float* fCamTimeStep;
+    static inline CTimeSet* m_camTime;
+    static inline CTimeSet* m_gameTime;
+    static inline CTimeSet* m_systemTime;
+
+	// Camera timer
+    static inline uint32_t GetCamTimeInMilliseconds() { return m_camTime->GetTimeInMilliseconds(); }
+    static inline uint32_t GetCamPrevElapsedTimeInMilliseconds() { return m_camTime->GetPrevElapsedTimeInMilliseconds(); }
+    static inline float GetCamTimeStep() { return m_camTime->GetTimeStep(); }
+    static inline float GetCamInvTimeStep() { return m_camTime->GetInvTimeStep(); }
+
+    // Game timer
+	static inline uint32_t GetTimeInMilliseconds() { return m_gameTime->GetTimeInMilliseconds(); }
+	static inline uint32_t GetPrevElapsedTimeInMilliseconds() { return m_gameTime->GetPrevElapsedTimeInMilliseconds(); }
+	static inline float GetTimeStep() { return m_gameTime->GetTimeStep(); }
+	static inline float GetInvTimeStep() { return m_gameTime->GetInvTimeStep(); }
+
+    // System timer
+    static inline uint32_t GetSystemTimeInMilliseconds() { return m_systemTime->GetTimeInMilliseconds(); }
+    static inline uint32_t GetSystemPrevElapsedTimeInMilliseconds() { return m_systemTime->GetPrevElapsedTimeInMilliseconds(); }
+    static inline float GetSystemTimeStep() { return m_systemTime->GetTimeStep(); }
+    static inline float GetSystemInvTimeStep() { return m_systemTime->GetInvTimeStep(); }
+
     static inline float* m_fTimeScale;
     static inline float* m_fTimeScaleScript;
-    static inline float* m_gameTime;
-    static inline float* m_systemTime;
     static inline bool* ms_bUserPause;
     static inline bool* ms_bScriptPause;
-    static inline uint32_t* m_snTimeInMilliseconds;
     static inline uint32_t* m_frameCount;
 
     // Everything below here is new
@@ -3124,24 +3160,21 @@ public:
 
         pattern = find_pattern("56 8B 35 ? ? ? ? 8B 0C B5", "A1 ? ? ? ? 8B 0C 85 ? ? ? ? 8D 14 41");
         CShaderFx_PopForcedTechnique::DrawCommandAddr = pattern.get_first();
-  
-        pattern = find_pattern("F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? 8B 43 20 53", "F3 0F 10 05 ? ? ? ? F3 0F 59 44 24 ? 83 C4 04 83 7C 24");
-        CTimer::fTimeStep = *pattern.get_first<float*>(4);
 
-        pattern = find_pattern("F3 0F 11 0D ? ? ? ? 74 ? 80 3D", "F3 0F 11 05 ? ? ? ? 74 ? 80 3D ? ? ? ? ? 74 ? D9 05");
-        CTimer::fCamTimeStep = *pattern.get_first<float*>(4);
+        pattern = hook::pattern("A1 ? ? ? ? 89 86 ? ? ? ? 8B 44 24 ? 85 C0 75 ? 8D 46 ? 50");
+        CTimer::m_camTime = *pattern.get_first<CTimeSet*>(1);
+
+        pattern = find_pattern("8B 35 ? ? ? ? 32 DB 33 D2", "8B 35 ? ? ? ? 32 D2 33 C9 33 C0");
+        CTimer::m_gameTime = *pattern.get_first<CTimeSet*>(2);
+
+        pattern = hook::pattern("A1 ? ? ? ? 89 86 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? 5F");
+        CTimer::m_systemTime = *pattern.get_first<CTimeSet*>(1);
 
         pattern = find_pattern("F3 0F 10 05 ? ? ? ? F3 0F 11 44 24 ? 56 E8 ? ? ? ? 8B 0D", "F3 0F 11 05 ? ? ? ? F3 0F 10 05 ? ? ? ? 56 F3 0F 11 44 24 ? E8 ? ? ? ? 8B 0D");
         CTimer::m_fTimeScale = *pattern.get_first<float*>(4);
 
         pattern = find_pattern("F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 0F 2F C8 F3 0F 11 44 24", "F3 0F 10 05 ? ? ? ? 0F 2F C8 77 ? F3 0F 10 05 ? ? ? ? 0F 2F C8");
         CTimer::m_fTimeScaleScript = *pattern.get_first<float*>(4);
-
-        pattern = find_pattern("F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? F3 0F 58 44 24 ? 5F", "F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? F3 0F 58 44 24 ? F3 0F 11 07");
-        CTimer::m_gameTime = *pattern.get_first<float*>(4);
-
-        pattern = find_pattern("F3 0F 10 05 ? ? ? ? EB ? 66 0F 6E C0", "F3 0F 10 05 ? ? ? ? EB ? F3 0F 2A C0");
-        CTimer::m_systemTime = *pattern.get_first<float*>(4);
 
         pattern = hook::pattern("0F B6 0D ? ? ? ? 0F B6 C0 0B C1");
         if (!pattern.empty())
@@ -3155,9 +3188,6 @@ public:
             CTimer::ms_bUserPause = *pattern.get_first<bool*>(3);
             CTimer::ms_bScriptPause = *pattern.get_first<bool*>(10);
         }
-
-        pattern = find_pattern("A1 ? ? ? ? A3 ? ? ? ? EB 3A", "A1 ? ? ? ? 39 05 ? ? ? ? 76 1F");
-        CTimer::m_snTimeInMilliseconds = *pattern.get_first<uint32_t*>(1);
 
         pattern = find_pattern("FF 05 ? ? ? ? F3 0F 2C C0 F3 0F 10 05", "83 05 ? ? ? ? ? D9 3C 24");
         CTimer::m_frameCount = *pattern.get_first<uint32_t*>(2);

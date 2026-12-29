@@ -111,13 +111,13 @@ public:
 
                 if (pressed && !wasPressed)
                 {
-                    sprintPressStart = *CTimer::m_snTimeInMilliseconds;
+                    sprintPressStart = CTimer::GetTimeInMilliseconds();
                     isHold = false;
                 }
 
                 if (pressed)
                 {
-                    if (*CTimer::m_snTimeInMilliseconds - sprintPressStart >= kHoldThreshold)
+                    if (CTimer::GetTimeInMilliseconds() - sprintPressStart >= kHoldThreshold)
                     {
                         // Hold - allow sprint, dont cap
                         isHold = true;
