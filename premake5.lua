@@ -122,11 +122,13 @@ workspace "GTAIV.EFLC.FusionFix"
 
    os.mkdir("source/postfx/shaders/win32_30")
 
-   -- Compile hlsl shaders to .fxo (Output to "../source/postfx/shaders/win32_30").
+   -- Compile fx shaders to .fxo (Output to "../source/postfx/shaders/win32_30").
    prebuildcommands {
       -- Gamma
-      "\"../source/dxsdk/lib/x86/fxc.exe\" /T fx_2_0 /nologo /Fo \"../source/postfx/shaders/win32_30/Gamma.fxo\" \"../source/postfx/hlsl/Gamma.fx\"",
       "\"../source/dxsdk/lib/x86/fxc.exe\" /T fx_2_0 /nologo /Fo \"../source/postfx/shaders/win32_30/GammaDithered.fxo\" \"../source/postfx/hlsl/GammaDithered.fx\"",
+
+      -- ReflectionMSAA
+      "\"../source/dxsdk/lib/x86/fxc.exe\" /T fx_2_0 /nologo /Fo \"../source/postfx/shaders/win32_30/RefMipBlur.fxo\" \"../source/postfx/hlsl/RefMipBlur.fx\"",
     }
 
    prebuildcommands {

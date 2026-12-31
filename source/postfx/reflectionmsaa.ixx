@@ -1,7 +1,7 @@
 module;
 
 #include <common.hxx>
-#include <d3dx9tex.h>
+#include <d3dx9.h>
 
 export module reflectionmsaa;
 
@@ -10,359 +10,264 @@ import comvars;
 import d3dx9_43;
 import settings;
 
-#ifndef SAFE_RELEASE
-#define SAFE_RELEASE(p) { if (p) { (p)->Release(); (p)=NULL; } }
-#endif
+GameRef<bool> g_bRenderInteriorReflection;
 
-#define IDR_RefMipBlur_VS 130
-#define IDR_RefMipBlur_PS 131
-#define IDR_RefMipBlurBlend_PS 132
+#define IDR_REFMIPBLUR 130
 
-bool bDrawReflections = false;
-
-bool* g_bRenderInteriorReflection = nullptr;
-
-class ReflectionMSAA
+export class ReflectionMSAA
 {
+public:
+    static inline bool bDrawReflections = false;
+
 private:
-    struct VertexFormat
+    struct ScreenVertex
     {
-        float Pos[3];
+        float PosRHW[4];
         float TexCoord[2];
     };
 
-    static inline IDirect3DVertexBuffer9* mQuadVertexBuffer;
-    static inline IDirect3DVertexDeclaration9* mQuadVertexDecl;
-
-    // Game render targets
-    static inline rage::grcRenderTargetPC* ReflectionMapColourRT = nullptr;
-
-    // Shaders
-    static inline IDirect3DVertexShader9* RefMipBlur_VS = nullptr;
-    static inline IDirect3DPixelShader9* RefMipBlur_PS = nullptr;
-    static inline IDirect3DPixelShader9* RefMipBlurBlend_PS = nullptr;
-
-    static void __fastcall OnDeviceLost()
+    template <typename T>
+    static void SafeRelease(T*& p)
     {
-        ReflectionMapColourRT = nullptr;
-
-        if (mQuadVertexBuffer)
+        if (p)
         {
-            mQuadVertexBuffer->Release();
-            mQuadVertexBuffer = nullptr;
-        }
+            p->Release();
 
-        if (mQuadVertexDecl)
-        {
-            mQuadVertexDecl->Release();
-            mQuadVertexDecl = nullptr;
+            p = nullptr;
         }
     }
 
-    static void __fastcall OnDeviceReset()
+    static inline bool bEffectLoadFailed = false;
+    static inline ID3DXEffect* pEffect = nullptr;
+
+    static inline D3DXHANDLE hInputTex2D = nullptr;
+    static inline D3DXHANDLE hRefMipBlurParams = nullptr;
+    static inline D3DXHANDLE hTechniqueRefMipBlur = nullptr;
+    static inline D3DXHANDLE hTechniqueRefMipBlurBlend = nullptr;
+
+    // Game render target
+    static inline rage::grcRenderTargetPC* pReflectionMapColourRT = nullptr;
+
+    static bool LoadEffectFile(IDirect3DDevice9* device)
     {
-        auto pDevice = rage::grcDevice::GetD3DDevice();
-        if (!pDevice)
-            return;
+        if (pEffect)
+            return true;
 
-        ReflectionMapColourRT = rage::grcTextureFactoryPC::GetRTByName("REFLECTION_MAP_COLOUR");
+        if (bEffectLoadFailed)
+            return false;
 
-        // Create vertex declaration
-        if (!mQuadVertexDecl)
+        bEffectLoadFailed = true;
+
+        HMODULE hModule = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&LoadEffectFile, &hModule))
+            return false;
+
+        HRSRC hRes = FindResourceW(hModule, MAKEINTRESOURCEW(IDR_REFMIPBLUR), RT_RCDATA);
+        HGLOBAL hGlob = hRes ? LoadResource(hModule, hRes) : nullptr;
+        const void* pData = hGlob ? LockResource(hGlob) : nullptr;
+        DWORD dataSize = pData ? SizeofResource(hModule, hRes) : 0;
+        if (!dataSize)
         {
-            D3DVERTEXELEMENT9 VertexDeclElements[] =
-            {
-                {0, 0,  D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-                {0, 12, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-                D3DDECL_END()
-            };
+            OutputDebugStringA("ReflectionMSAA: Failed to read effect file\n");
 
-            if (FAILED(pDevice->CreateVertexDeclaration(VertexDeclElements, &mQuadVertexDecl)))
-            {
-                mQuadVertexDecl = nullptr;
-                return;
-            }
+            return false;
         }
 
-        // Create and fill the fullscreen-quad VB
-        if (!mQuadVertexBuffer)
+        ID3DXBuffer* errors = nullptr;
+        HRESULT hResult = D3DXCreateEffect(device, pData, dataSize, nullptr, nullptr, 0, nullptr, &pEffect, &errors);
+        if (errors)
         {
-            if (FAILED(pDevice->CreateVertexBuffer(6 * sizeof(VertexFormat), 0, 0, D3DPOOL_DEFAULT, &mQuadVertexBuffer, nullptr)) || !mQuadVertexBuffer)
-            {
-                mQuadVertexBuffer = nullptr;
-                return;
-            }
+            OutputDebugStringA((const char*)errors->GetBufferPointer());
 
-            VertexFormat* VertexData = nullptr;
-            if (FAILED(mQuadVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(&VertexData), 0)) || !VertexData)
-            {
-                mQuadVertexBuffer->Release();
-                mQuadVertexBuffer = nullptr;
-                return;
-            }
-
-            VertexData[0] = { 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
-            VertexData[1] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
-            VertexData[2] = { 1.0f, 1.0f, 0.0f, 1.0f, 0.0f };
-            VertexData[3] = { 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
-            VertexData[4] = { 1.0f, 0.0f, 0.0f, 1.0f, 1.0f };
-            VertexData[5] = { 1.0f, 1.0f, 0.0f, 1.0f, 0.0f };
-
-            mQuadVertexBuffer->Unlock();
+            SafeRelease(errors);
         }
+
+        if (FAILED(hResult) || !pEffect)
+        {
+            SafeRelease(pEffect);
+
+            return false;
+        }
+
+        hInputTex2D = pEffect->GetParameterByName(nullptr, "InputTex2D");
+        hRefMipBlurParams = pEffect->GetParameterByName(nullptr, "RefMipBlurParams");
+        hTechniqueRefMipBlur = pEffect->GetTechniqueByName("RefMipBlur");
+        hTechniqueRefMipBlurBlend = pEffect->GetTechniqueByName("RefMipBlurBlend");
+        if (!hInputTex2D || !hRefMipBlurParams || !hTechniqueRefMipBlur || !hTechniqueRefMipBlurBlend || FAILED(pEffect->ValidateTechnique(hTechniqueRefMipBlur)) || FAILED(pEffect->ValidateTechnique(hTechniqueRefMipBlurBlend)))
+        {
+            OutputDebugStringA("ReflectionMSAA: The effect file is unusable\n");
+
+            SafeRelease(pEffect);
+
+            return false;
+        }
+
+        bEffectLoadFailed = false;
+
+        return true;
     }
 
-    static void OnBeforeGBuffer()
+    static void DrawScreenQuad(IDirect3DDevice9* device, UINT width, UINT height)
     {
-        auto pDevice = rage::grcDevice::GetD3DDevice();
-        if (!pDevice)
+        const ScreenVertex vertices[4] =
+        {
+            { -0.5f,               -0.5f,                0.0f, 1.0f, 0.0f, 0.0f },
+            { (float)width - 0.5f, -0.5f,                0.0f, 1.0f, 1.0f, 0.0f },
+            { -0.5f,               (float)height - 0.5f, 0.0f, 1.0f, 0.0f, 1.0f },
+            { (float)width - 0.5f, (float)height - 0.5f, 0.0f, 1.0f, 1.0f, 1.0f }
+        };
+
+        device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(ScreenVertex));
+    }
+
+    static void Render()
+    {
+        auto device = rage::grcDevice::GetD3DDevice();
+        if (!device)
             return;
-
-        if (!ReflectionMapColourRT || !RefMipBlur_VS || !RefMipBlur_PS || !RefMipBlurBlend_PS || !mQuadVertexDecl || !mQuadVertexBuffer)
-            return;
-
-        DWORD prevAddressV = 0;
-        DWORD prevAddressU = 0;
-        DWORD prevAddressW = 0;
-        DWORD prevMinFilter = 0;
-        DWORD prevMagFilter = 0;
-        DWORD prevMipFilter = 0;
-
-        DWORD prevCullMode = 0;
-        DWORD prevZEnable = 0;
-        DWORD prevZWriteEnable = 0;
-        DWORD prevAlphaBlendEnable = 0;
-        DWORD prevAlphaTestEnable = 0;
-        DWORD prevSrcBlend = 0;
-        DWORD prevDestBlend = 0;
-        DWORD prevBlendOp = 0;
-
-        // Previous surfaces, depth/stencil, textures, shaders
-        IDirect3DSurface9* prevSurface = nullptr;
-        IDirect3DSurface9* prevDepthStencilSurface = nullptr;
-
-        IDirect3DVertexDeclaration9* prevVertexDecl = nullptr;
-        IDirect3DVertexBuffer9* prevVertexBuffer = nullptr;
-        UINT prevOffset = 0;
-        UINT prevStride = 0;
-
-        IDirect3DBaseTexture9* prevTex = nullptr;
-
-        IDirect3DVertexShader9* prevVS = nullptr;
-        IDirect3DPixelShader9* prevPS = nullptr;
-
-        IDirect3DSurface9* ReflectionMapColourSurface = nullptr;
-
-        // Store previous sampler states, renderstates, surfaces, textures, shaders
-        pDevice->GetRenderState(D3DRS_CULLMODE, &prevCullMode);
-        pDevice->GetRenderState(D3DRS_ZENABLE, &prevZEnable);
-        pDevice->GetRenderState(D3DRS_ZWRITEENABLE, &prevZWriteEnable);
-        pDevice->GetRenderState(D3DRS_ALPHABLENDENABLE, &prevAlphaBlendEnable);
-        pDevice->GetRenderState(D3DRS_ALPHATESTENABLE, &prevAlphaTestEnable);
-        pDevice->GetRenderState(D3DRS_SRCBLEND, &prevSrcBlend);
-        pDevice->GetRenderState(D3DRS_DESTBLEND, &prevDestBlend);
-        pDevice->GetRenderState(D3DRS_DESTBLEND, &prevDestBlend);
-        pDevice->GetRenderState(D3DRS_BLENDOP, &prevBlendOp);
-
-        pDevice->GetSamplerState(0, D3DSAMP_ADDRESSU, &prevAddressU);
-        pDevice->GetSamplerState(0, D3DSAMP_ADDRESSV, &prevAddressV);
-        pDevice->GetSamplerState(0, D3DSAMP_ADDRESSW, &prevAddressW);
-        pDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &prevMinFilter);
-        pDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &prevMagFilter);
-        pDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &prevMipFilter);
-
-        pDevice->GetVertexDeclaration(&prevVertexDecl);
-        pDevice->GetStreamSource(0, &prevVertexBuffer, &prevOffset, &prevStride);
-
-        pDevice->GetRenderTarget(0, &prevSurface);
-        pDevice->GetDepthStencilSurface(&prevDepthStencilSurface);
-
-        pDevice->GetVertexShader(&prevVS);
-        pDevice->GetPixelShader(&prevPS);
 
         static auto ReflectionResolution = FusionFixSettings.GetRef("PREF_REFLECTION_RESOLUTION");
-        if (((ReflectionResolution && ReflectionResolution->get()) && bDrawReflections) || (g_bRenderInteriorReflection && *g_bRenderInteriorReflection))
+
+        const bool bExteriorReflection = ReflectionResolution->get() && bDrawReflections;
+        const bool bInteriorReflection = g_bRenderInteriorReflection;
+        if (!bExteriorReflection && !bInteriorReflection)
+            return;
+
+        if (!LoadEffectFile(device))
+            return;
+
+        pReflectionMapColourRT = rage::grcTextureFactoryPC::GetRTByName("REFLECTION_MAP_COLOUR");
+        if (!pReflectionMapColourRT || !pReflectionMapColourRT->mD3DTexture)
+            return;
+
+        DWORD oldAddressU = 0, oldAddressV = 0, oldMinFilter = 0, oldMagFilter = 0, oldMipFilter = 0;
+        DWORD oldCullMode = 0, oldZEnable = 0, oldZWriteEnable = 0, oldAlphaBlendEnable = 0, oldAlphaTestEnable = 0, oldSrcBlend = 0, oldDestBlend = 0, oldBlendOp = 0;
+
+        device->GetSamplerState(0, D3DSAMP_ADDRESSU, &oldAddressU);
+        device->GetSamplerState(0, D3DSAMP_ADDRESSV, &oldAddressV);
+        device->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMinFilter);
+        device->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMagFilter);
+        device->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMipFilter);
+
+        device->GetRenderState(D3DRS_CULLMODE, &oldCullMode);
+        device->GetRenderState(D3DRS_ZENABLE, &oldZEnable);
+        device->GetRenderState(D3DRS_ZWRITEENABLE, &oldZWriteEnable);
+        device->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaBlendEnable);
+        device->GetRenderState(D3DRS_ALPHATESTENABLE, &oldAlphaTestEnable);
+        device->GetRenderState(D3DRS_SRCBLEND, &oldSrcBlend);
+        device->GetRenderState(D3DRS_DESTBLEND, &oldDestBlend);
+        device->GetRenderState(D3DRS_BLENDOP, &oldBlendOp);
+
+        IDirect3DSurface9* oldRenderTarget = nullptr;
+        IDirect3DSurface9* oldDepthStencil = nullptr;
+        IDirect3DVertexBuffer9* oldVertexBuffer = nullptr;
+        IDirect3DVertexDeclaration9* oldVertexDecl = nullptr;
+        UINT oldOffset = 0, oldStride = 0;
+        D3DVIEWPORT9 oldViewport{};
+
+        device->GetRenderTarget(0, &oldRenderTarget);
+        device->GetDepthStencilSurface(&oldDepthStencil);
+        device->GetStreamSource(0, &oldVertexBuffer, &oldOffset, &oldStride);
+        device->GetVertexDeclaration(&oldVertexDecl);
+        device->GetViewport(&oldViewport);
+
+        device->SetDepthStencilSurface(nullptr);
+        device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+
+        D3DXVECTOR4 refMipBlurParams(1.0f, 1.0f, 0.0f, 0.0f);
+
+        UINT mipWidth = 0, mipHeight = 0;
+
+        auto DrawPass = [&](D3DXHANDLE technique)
         {
-            pDevice->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-            pDevice->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-            pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+            pEffect->SetTechnique(technique);
+            pEffect->SetTexture(hInputTex2D, pReflectionMapColourRT->mD3DTexture);
+            pEffect->SetVector(hRefMipBlurParams, &refMipBlurParams);
 
-            pDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-            pDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-            pDevice->SetSamplerState(0, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
-            pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-            pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-            pDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-
-            rage::Vector4 RefMipBlurParams{ 1.0f, 1.0f, 0.0f, 0.0f};
-            rage::Vector4 PixelOffset{};
-
-            pDevice->SetVertexDeclaration(mQuadVertexDecl);
-            pDevice->SetStreamSource(0, mQuadVertexBuffer, 0, sizeof(VertexFormat));
-
-            pDevice->SetVertexShader(RefMipBlur_VS);
-
-            for (uint32_t levels = 1; levels < ReflectionMapColourRT->mLevels; levels++)
+            UINT passes = 0;
+            if (SUCCEEDED(pEffect->Begin(&passes, 0)))
             {
-                ReflectionMapColourRT->mD3DTexture->GetSurfaceLevel(levels, &ReflectionMapColourSurface);
-
-                if (ReflectionMapColourSurface)
+                if (SUCCEEDED(pEffect->BeginPass(0)))
                 {
-                    pDevice->SetRenderTarget(0, ReflectionMapColourSurface);
-                    pDevice->SetDepthStencilSurface(nullptr);
+                    DrawScreenQuad(device, mipWidth, mipHeight);
 
-                    if (*g_bRenderInteriorReflection)
-                    {
-                        pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-                        pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-                        pDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-                        pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-                        pDevice->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-
-                        PixelOffset.x = (0.5f / (float)(ReflectionMapColourRT->mWidth >> levels));
-                        PixelOffset.y = (0.5f / (float)(ReflectionMapColourRT->mHeight >> levels));
-                        RefMipBlurParams.z = 0.0f;
-
-                        float blend = 1.0f;
-                        if ((1.0f - *TimeCycle::m_InteriorBlendStrength) >= 0.0f)
-                        {
-                            if ((1.0f - *TimeCycle::m_InteriorBlendStrength) <= 1.0f)
-                                blend = 1.0f - *TimeCycle::m_InteriorBlendStrength;
-                            else
-                                blend = 1.0f;
-                        }
-                        else
-                        {
-                            blend = 0.0f;
-                        }
-                        RefMipBlurParams.w = blend;
-
-                        pDevice->SetVertexShaderConstantF(238, &PixelOffset.x, 1);
-                        pDevice->SetPixelShaderConstantF(206, &RefMipBlurParams.x, 1);
-
-                        pDevice->SetTexture(0, ReflectionMapColourRT->mD3DTexture);
-
-                        pDevice->SetPixelShader(RefMipBlurBlend_PS);
-
-                        pDevice->DrawPrimitive(D3DPT_TRIANGLELIST, 0, 2);
-                    }
-
-                    pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-                    pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-
-                    PixelOffset.x = (0.5f / (float)(ReflectionMapColourRT->mWidth >> levels));
-                    PixelOffset.y = (0.5f / (float)(ReflectionMapColourRT->mHeight >> levels));
-                    RefMipBlurParams.z = ((float)levels - 1.0f);
-                    RefMipBlurParams.w = (1.0f / ((float)levels + 1.0f));
-                    pDevice->SetVertexShaderConstantF(238, &PixelOffset.x, 1);
-                    pDevice->SetPixelShaderConstantF(206, &RefMipBlurParams.x, 1);
-
-                    pDevice->SetTexture(0, ReflectionMapColourRT->mD3DTexture);
-
-                    pDevice->SetPixelShader(RefMipBlur_PS);
-
-                    pDevice->DrawPrimitive(D3DPT_TRIANGLELIST, 0, 2);
-
-                    SAFE_RELEASE(ReflectionMapColourSurface);
+                    pEffect->EndPass();
                 }
+
+                pEffect->End();
             }
+        };
+
+        for (uint32_t level = 1; level < pReflectionMapColourRT->mLevels; level++)
+        {
+            IDirect3DSurface9* mipSurface = nullptr;
+            if (FAILED(pReflectionMapColourRT->mD3DTexture->GetSurfaceLevel(level, &mipSurface)) || !mipSurface)
+                continue;
+
+            device->SetRenderTarget(0, mipSurface);
+
+            mipWidth = std::max(1, pReflectionMapColourRT->mWidth >> level);
+            mipHeight = std::max(1, pReflectionMapColourRT->mHeight >> level);
+
+            if (bInteriorReflection)
+            {
+                refMipBlurParams.z = 0.0f;
+                refMipBlurParams.w = std::clamp(1.0f - *TimeCycle::m_InteriorBlendStrength, 0.0f, 1.0f);
+
+                DrawPass(hTechniqueRefMipBlurBlend);
+            }
+
+            refMipBlurParams.z = (float)level - 1.0f;
+            refMipBlurParams.w = 1.0f / ((float)level + 1.0f);
+
+            DrawPass(hTechniqueRefMipBlur);
+
+            SafeRelease(mipSurface);
         }
 
-        pDevice->SetRenderState(D3DRS_CULLMODE, prevCullMode);
-        pDevice->SetRenderState(D3DRS_ZENABLE, prevZEnable);
-        pDevice->SetRenderState(D3DRS_ZWRITEENABLE, prevZWriteEnable);
-        pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, prevAlphaBlendEnable);
-        pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, prevAlphaTestEnable);
-        pDevice->SetRenderState(D3DRS_SRCBLEND, prevSrcBlend);
-        pDevice->SetRenderState(D3DRS_DESTBLEND, prevDestBlend);
-        pDevice->SetRenderState(D3DRS_BLENDOP, prevBlendOp);
+        pEffect->SetTexture(hInputTex2D, nullptr);
 
-        pDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, prevAddressU);
-        pDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, prevAddressV);
-        pDevice->SetSamplerState(0, D3DSAMP_ADDRESSW, prevAddressW);
-        pDevice->SetSamplerState(0, D3DSAMP_MINFILTER, prevMinFilter);
-        pDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, prevMagFilter);
-        pDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, prevMipFilter);
+        device->SetSamplerState(0, D3DSAMP_ADDRESSU, oldAddressU);
+        device->SetSamplerState(0, D3DSAMP_ADDRESSV, oldAddressV);
+        device->SetSamplerState(0, D3DSAMP_MINFILTER, oldMinFilter);
+        device->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMagFilter);
+        device->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMipFilter);
 
-        pDevice->SetRenderTarget(0, prevSurface);
-        pDevice->SetDepthStencilSurface(prevDepthStencilSurface);
+        device->SetRenderState(D3DRS_CULLMODE, oldCullMode);
+        device->SetRenderState(D3DRS_ZENABLE, oldZEnable);
+        device->SetRenderState(D3DRS_ZWRITEENABLE, oldZWriteEnable);
+        device->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaBlendEnable);
+        device->SetRenderState(D3DRS_ALPHATESTENABLE, oldAlphaTestEnable);
+        device->SetRenderState(D3DRS_SRCBLEND, oldSrcBlend);
+        device->SetRenderState(D3DRS_DESTBLEND, oldDestBlend);
+        device->SetRenderState(D3DRS_BLENDOP, oldBlendOp);
 
-        pDevice->SetVertexDeclaration(prevVertexDecl);
-        pDevice->SetStreamSource(0, prevVertexBuffer, prevOffset, prevStride);
+        device->SetRenderTarget(0, oldRenderTarget);
+        device->SetDepthStencilSurface(oldDepthStencil);
+        device->SetStreamSource(0, oldVertexBuffer, oldOffset, oldStride);
+        device->SetVertexDeclaration(oldVertexDecl);
+        device->SetViewport(&oldViewport);
 
-        pDevice->SetTexture(0, prevTex);
-
-        pDevice->SetVertexShader(prevVS);
-        pDevice->SetPixelShader(prevPS);
-
-        // Release
-        SAFE_RELEASE(prevSurface);
-        SAFE_RELEASE(prevDepthStencilSurface);
-        SAFE_RELEASE(prevVertexDecl);
-        SAFE_RELEASE(prevVertexBuffer);
-        SAFE_RELEASE(prevTex);
-        SAFE_RELEASE(prevVS);
-        SAFE_RELEASE(prevPS);
+        SafeRelease(oldRenderTarget);
+        SafeRelease(oldDepthStencil);
+        SafeRelease(oldVertexBuffer);
+        SafeRelease(oldVertexDecl);
     }
 
-    static void Init()
+    static void Shutdown()
     {
-        static bool bInitialized = false;
-        if (bInitialized)
-            return;
+        SafeRelease(pEffect);
 
-        auto pDevice = rage::grcDevice::GetD3DDevice();
-        if (!pDevice)
-            return;
+        bEffectLoadFailed = false;
 
-        auto OnLostCB = rage::grcDevice::Functor0(NULL, OnDeviceLost, NULL, 0);
-        auto OnResetCB = rage::grcDevice::Functor0(NULL, OnDeviceReset, NULL, 0);
-        rage::grcDevice::RegisterDeviceCallbacks(OnLostCB, OnResetCB);
+        hInputTex2D = nullptr;
+        hRefMipBlurParams = nullptr;
+        hTechniqueRefMipBlur = nullptr;
+        hTechniqueRefMipBlurBlend = nullptr;
 
-        HMODULE hm = NULL;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&Init, &hm);
-
-        ID3DXBuffer* bf1 = nullptr;
-        ID3DXBuffer* bf2 = nullptr;
-
-        // Shader ASM
-        if (!RefMipBlur_VS)
-        {
-            if (D3DXAssembleShaderFromResourceW(hm, MAKEINTRESOURCEW(IDR_RefMipBlur_VS), NULL, NULL, 0, &bf1, &bf2) == S_OK)
-            {
-                if (pDevice->CreateVertexShader((DWORD*)bf1->GetBufferPointer(), &RefMipBlur_VS) != S_OK || !RefMipBlur_VS)
-                    SAFE_RELEASE(RefMipBlur_VS);
-                SAFE_RELEASE(bf1);
-                SAFE_RELEASE(bf2);
-            }
-        }
-
-        if (!RefMipBlur_PS)
-        {
-            if (D3DXAssembleShaderFromResourceW(hm, MAKEINTRESOURCEW(IDR_RefMipBlur_PS), NULL, NULL, 0, &bf1, &bf2) == S_OK)
-            {
-                if (pDevice->CreatePixelShader((DWORD*)bf1->GetBufferPointer(), &RefMipBlur_PS) != S_OK || !RefMipBlur_PS)
-                    SAFE_RELEASE(RefMipBlur_PS);
-                SAFE_RELEASE(bf1);
-                SAFE_RELEASE(bf2);
-            }
-        }
-
-        if (!RefMipBlurBlend_PS)
-        {
-            if (D3DXAssembleShaderFromResourceW(hm, MAKEINTRESOURCEW(IDR_RefMipBlurBlend_PS), NULL, NULL, 0, &bf1, &bf2) == S_OK)
-            {
-                if (pDevice->CreatePixelShader((DWORD*)bf1->GetBufferPointer(), &RefMipBlurBlend_PS) != S_OK || !RefMipBlurBlend_PS)
-                    SAFE_RELEASE(RefMipBlurBlend_PS);
-                SAFE_RELEASE(bf1);
-                SAFE_RELEASE(bf2);
-            }
-        }
-
-        OnDeviceReset();
-
-        bInitialized = true;
+        pReflectionMapColourRT = nullptr;
     }
+
 public:
     ReflectionMSAA()
     {
@@ -375,92 +280,97 @@ public:
 
             if (nReflectionMSAAQuality > 0 && nReflectionMSAAQuality != 6 && nReflectionMSAAQuality % 2 == 0)
             {
-                if (GetD3DX9_43DLL())
+                auto pattern = find_pattern("C6 05 ? ? ? ? ? 8B 97 ? ? ? ? 85 D2", "C6 05 ? ? ? ? ? 8B 8E ? ? ? ? 85 C9");
+                g_bRenderInteriorReflection.SetAddress(*pattern.get_first<bool*>(2));
+
+                // Adjust multisample counts for all reflection render targets
                 {
-                    // Mirrors
-                    auto pattern = hook::pattern("C7 44 24 ? ? ? ? ? BF ? ? ? ? C7 44 24 ? ? ? ? ? E8 ? ? ? ? 8B 4C 24");
+                    // MIRROR_RT / MIRROR_DT
+                    pattern = hook::pattern("C7 44 24 ? ? ? ? ? BF ? ? ? ? C7 44 24 ? ? ? ? ? E8 ? ? ? ? 8B 4C 24 ? 83 C4 ? 84 C0");
                     if (!pattern.empty())
                     {
-                        injector::WriteMemory(pattern.count(2).get(0).get<void*>(4), nReflectionMSAAQuality, true);
-                        injector::WriteMemory(pattern.count(2).get(1).get<void*>(4), nReflectionMSAAQuality, true);
+                        for (size_t i = 0; i < 2; i++)
+                        {
+                            injector::WriteMemory(pattern.count(2).get(i).get<void*>(4), nReflectionMSAAQuality, true);
+                        }
                     }
                     else
                     {
                         pattern = hook::pattern("C7 44 24 ? ? ? ? ? BF ? ? ? ? C7 44 24 ? ? ? ? ? E8 ? ? ? ? 83 C4 ? 84 C0 74");
                         injector::WriteMemory(pattern.get_first(4), nReflectionMSAAQuality, true);
 
-                        pattern = hook::pattern("89 5C 24 ? BF ? ? ? ? C7 44 24");
-                        injector::MakeNOP(pattern.get_first(0), 4, true);
-                        static auto CMirrors_Init_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
+                        pattern = hook::pattern("89 5C 24 ? BF ? ? ? ? C7 44 24 ? ? ? ? ? E8 ? ? ? ? 83 C4 ? 84 C0");
+                        static auto CMirrors__InitCB_Hook = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            *(int*)(regs.esp + 0x54 - 0x2C) = nReflectionMSAAQuality;
+                            *(uint32_t*)(regs.esp + 0x54 - 0x30) = nReflectionMSAAQuality;
                         });
                     }
 
-                    // Water
-                    pattern = hook::pattern("C7 44 24 ? ? ? ? ? C7 44 24 ? ? ? ? ? 8B 01 6A ? 68 ? ? ? ? FF 50 ? 8B 0D ? ? ? ? 89 44 24");
+                    // WATER_REFLECTION_COLOUR / WATER_REFLECTION_DEPTH
+                    pattern = hook::pattern("C7 44 24 ? ? ? ? ? C7 44 24 ? ? ? ? ? 8B 01 6A ? 68 ? ? ? ? FF 50 ? 8B 0D ? ? ? ? 89 44 24 ? 8D 44 24 ? 50");
                     if (!pattern.empty())
                     {
                         injector::WriteMemory(pattern.get_first(4), nReflectionMSAAQuality, true);
                     }
                     else
                     {
-                        pattern = hook::pattern("89 5C 24 ? C7 44 24 ? ? ? ? ? 8B 11 8B 52 ? 6A ? 68 ? ? ? ? FF D2 8B 0D ? ? ? ? 8D 54 24");
-                        injector::MakeNOP(pattern.get_first(0), 4, true);
-                        static auto CViewport3DScene_CreateRenderPhases_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
+                        pattern = hook::pattern("89 5C 24 ? C7 44 24 ? ? ? ? ? 8B 11 8B 52 ? 6A ? 68 ? ? ? ? FF D2 8B 0D ? ? ? ? 8D 54 24 ? 52");
+                        static auto CViewport3DScene__CreateRenderPhases_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            *(int*)(regs.esp + 0xB8 - 0x80) = nReflectionMSAAQuality;
+                            *(uint32_t*)(regs.esp + 0xB8 - 0x84) = nReflectionMSAAQuality;
                         });
                     }
 
-                    // Paraboloid
-                    pattern = hook::pattern("C7 44 24 ? ? ? ? ? 78");
+                    // REFLECTION_MAP_COLOUR / REFLECTION_MAP_DEPTH
+                    pattern = hook::pattern("C7 44 24 ? ? ? ? ? 78 ? D3 E6");
                     if (!pattern.empty())
                     {
                         injector::WriteMemory(pattern.get_first(4), nReflectionMSAAQuality, true);
                     }
                     else
                     {
-                        pattern = hook::pattern("89 5C 24 ? 7C ? BE");
-                        injector::MakeNOP(pattern.get_first(0), 4, true);
-                        static auto CViewport3DScene_CreateRenderPhases_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
+                        pattern = hook::pattern("89 5C 24 ? 7C ? BE ? ? ? ? D3 E6");
+                        static auto CViewport3DScene__CreateRenderPhases_Hook2 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
                         {
-                            *(int*)(regs.esp + 0xA8 - 0x80) = nReflectionMSAAQuality;
+                            *(uint32_t*)(regs.esp + 0xA8 - 0x84) = nReflectionMSAAQuality;
                         });
                     }
-
-                    pattern = find_pattern("80 3D ? ? ? ? ? 57 8B F9 75 ? 80 3D", "80 3D ? ? ? ? ? 55 8B E9 75 ? 80 3D");
-                    static auto CRenderPhaseReflection_BuildDrawList_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
-                    {
-                        bDrawReflections = false;
-                    });
-
-                    pattern = find_pattern("C3 53 55 56 6A", "C3 56 57 6A ? 6A ? 89 2D");
-                    static auto CRenderPhaseReflection_BuildDrawList_Hook2 = safetyhook::create_mid(pattern.get_first(1), [](SafetyHookContext& regs)
-                    {
-                        bDrawReflections = true;
-                    });
-
-                    pattern = find_pattern("C6 05 ? ? ? ? ? 8B 97", "C6 05 ? ? ? ? ? 8B 8E ? ? ? ? 85 C9");
-                    g_bRenderInteriorReflection = *pattern.get_first<bool*>(2);
-
-                    // Skip game's reflection mip and blur pass (Exterior & interior)
-                    pattern = find_pattern("0F 8E ? ? ? ? 8D 49 ? 6A ? 6A", "0F 8E ? ? ? ? EB ? 8D 49 ? 6A ? 6A");
-                    injector::WriteMemory<uint16_t>(pattern.get_first(0), 0xE990, true);
-
-                    pattern = hook::pattern("0F 8E ? ? ? ? C7 44 24 ? ? ? ? ? 6A");
-                    injector::WriteMemory<uint16_t>(pattern.get_first(0), 0xE990, true);
-
-                    // Our custom reflection mip and blur pass to work around MSAA/mip problem
-                    CRenderPhaseDeferredLighting_SceneToGBuffer::OnBuildRenderList() += []()
-                    {
-                        Init();
-
-                        auto mBeforeGBufferCB = new T_CB_Generic_NoArgs(OnBeforeGBuffer);
-                        if (mBeforeGBufferCB)
-                            mBeforeGBufferCB->Append();
-                    };
                 }
+
+                // Skip the original mip and blur passes for reflections and interior reflections
+                {
+                    pattern = find_pattern("0F 8E ? ? ? ? 8D 49 ? 6A ? 6A ? E8 ? ? ? ? 83 C4 ? 85 C0", "0F 8E ? ? ? ? EB ? 8D 49 ? 6A ? 6A ? E8 ? ? ? ? 83 C4 ? 85 C0");
+                    injector::WriteMemory<uint16_t>(pattern.get_first(0), 0xE990, true);
+
+                    pattern = hook::pattern("0F 8E ? ? ? ? C7 44 24 ? ? ? ? ? 6A ? 6A ? E8 ? ? ? ? 83 C4 ? 85 C0");
+                    injector::WriteMemory<uint16_t>(pattern.get_first(0), 0xE990, true);
+                }
+
+                // Don't apply MSAA if reflections are not active
+                pattern = find_pattern("80 3D ? ? ? ? ? 57 8B F9 75 ? 80 3D ? ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 84 C0", "80 3D ? ? ? ? ? 55 8B E9 75 ? 80 3D ? ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 84 C0");
+                static auto CRenderPhaseReflection__BuildDrawList_Hook1 = safetyhook::create_mid(pattern.get_first(0), [](SafetyHookContext& regs)
+                {
+                    bDrawReflections = false;
+                });
+
+                // If reflections are active, since original mip and blur passes are disabled, apply their custom reimplementation tailored for MSAA
+                pattern = find_pattern("C3 53 55 56 6A ? 6A ? 89 3D ? ? ? ? E8 ? ? ? ? 8B F0", "C3 56 57 6A ? 6A ? 89 2D ? ? ? ? E8 ? ? ? ? 8B F0");
+                static auto CRenderPhaseReflection__BuildDrawList_Hook2 = safetyhook::create_mid(pattern.get_first(1), [](SafetyHookContext& regs)
+                {
+                    bDrawReflections = true;
+                });
+
+                CRenderPhaseDeferredLighting_SceneToGBuffer::OnBuildRenderList() += []()
+                {
+                    auto BeforeGBufferCB = new T_CB_Generic_NoArgs(ReflectionMSAA::Render);
+                    if (BeforeGBufferCB)
+                        BeforeGBufferCB->Append();
+                };
+
+                FusionFix::onBeforeReset() += []()
+                {
+                    ReflectionMSAA::Shutdown();
+                };
             }
         };
     }

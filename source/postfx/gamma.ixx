@@ -18,6 +18,12 @@ public:
     static inline int nGammaMode = 0;
 
 private:
+    struct ScreenVertex
+    {
+        float PosRHW[4];
+        float TexCoord[2];
+    };
+
     template <typename T>
     static void SafeRelease(T*& p)
     {
@@ -36,20 +42,22 @@ private:
         UINT height = 0;
     };
 
-    static inline bool bEffectLoadFailed = false;
-
     static inline BackBufferInfo backBufferInfo{};
-    static inline D3DXVECTOR4 screenSize{};
 
-    static inline rage::grcRenderTargetPC* pSceneRT = nullptr;
-    static inline IDirect3DTexture9* pSceneTex = nullptr;
-    static inline IDirect3DSurface9* pSceneSurf = nullptr;
+    static inline bool bEffectLoadFailed = false;
     static inline ID3DXEffect* pEffect = nullptr;
 
     static inline D3DXHANDLE hInputTex2D = nullptr;
     static inline D3DXHANDLE hGlobalScreenSize = nullptr;
     static inline D3DXHANDLE hTechniqueBlitXenonGamma = nullptr;
     static inline D3DXHANDLE hTechniqueBlitCellGamma = nullptr;
+
+    static inline D3DXVECTOR4 screenSize{};
+
+    // New render target
+    static inline rage::grcRenderTargetPC* pGammaRT = nullptr;
+    static inline IDirect3DTexture9* pGammaTex = nullptr;
+    static inline IDirect3DSurface9* pGammaSurf = nullptr;
 
     static IDirect3DSurface9* GetRealBackBuffer(IDirect3DDevice9* device)
     {
@@ -127,9 +135,9 @@ private:
         return true;
     }
 
-    static bool CreateSceneRenderTarget(IDirect3DDevice9* device)
+    static bool CreateRenderTarget(IDirect3DDevice9* device)
     {
-        if (pSceneRT)
+        if (pGammaRT)
             return true;
 
         IDirect3DSurface9* backBuffer = GetRealBackBuffer(device);
@@ -165,7 +173,7 @@ private:
 
         // Account the backbuffer bit precision for native HDR output if available
         auto bitsPerPixel = backBufferInfo.format == D3DFMT_A16B16G16R16F ? 64 : 32;
-        auto* renderTarget = rage::grcTextureFactory::GetInstance()->CreateRenderTarget("GAMMA_SCENE", 3, backBufferInfo.width, backBufferInfo.height, bitsPerPixel, &renderTargetDesc);
+        auto* renderTarget = rage::grcTextureFactory::GetInstance()->CreateRenderTarget("GAMMA", 3, backBufferInfo.width, backBufferInfo.height, bitsPerPixel, &renderTargetDesc);
 
         if (!renderTarget)
             return false;
@@ -174,25 +182,25 @@ private:
         rage::grcTextureFactoryPC::GetInstance()->LockRenderTarget(0, renderTarget, nullptr);
         rage::grcTextureFactoryPC::GetInstance()->UnlockRenderTarget(0, &resolveFlags);
 
-        pSceneRT = renderTarget;
+        pGammaRT = renderTarget;
 
-        if (!pSceneRT->mD3DTexture)
+        if (!pGammaRT->mD3DTexture)
         {
-            pSceneRT->Destroy();
+            pGammaRT->Destroy();
 
-            pSceneRT = nullptr;
+            pGammaRT = nullptr;
 
             return false;
         }
 
-        pSceneTex = pSceneRT->mD3DTexture;
+        pGammaTex = pGammaRT->mD3DTexture;
 
-        if (FAILED(pSceneTex->GetSurfaceLevel(0, &pSceneSurf)))
+        if (FAILED(pGammaTex->GetSurfaceLevel(0, &pGammaSurf)))
         {
-            pSceneRT->Destroy();
+            pGammaRT->Destroy();
 
-            pSceneRT = nullptr;
-            pSceneTex = nullptr;
+            pGammaRT = nullptr;
+            pGammaTex = nullptr;
 
             return false;
         }
@@ -200,24 +208,23 @@ private:
         return true;
     }
 
-    static void ReleaseSceneRenderTarget()
+    static void ReleaseRenderTarget()
     {
-        SafeRelease(pSceneSurf);
+        SafeRelease(pGammaSurf);
 
-        pSceneTex = nullptr;
+        pGammaTex = nullptr;
 
-        if (pSceneRT)
+        if (pGammaRT)
         {
-            pSceneRT->Destroy();
+            pGammaRT->Destroy();
 
-            pSceneRT = nullptr;
+            pGammaRT = nullptr;
         }
     }
 
     static void DrawScreenQuad(IDirect3DDevice9* device)
     {
-        struct ScreenVertex { float x, y, z, rhw, u, v; };
-        ScreenVertex vertices[4] =
+        const ScreenVertex vertices[4] =
         {
             { -0.5f,                              -0.5f,                               0.0f, 1.0f, 0.0f, 0.0f },
             { -0.5f,                              float(backBufferInfo.height) - 0.5f, 0.0f, 1.0f, 0.0f, 1.0f },
@@ -233,25 +240,42 @@ private:
         if (nGammaMode == 0 || !device)
         {
             // Release the scene render target when Gamma is turned off, should save a bit of memory
-            if (pSceneRT)
-                ReleaseSceneRenderTarget();
+            if (pGammaRT)
+                ReleaseRenderTarget();
 
             return;
         }
 
-        if (!LoadEffectFile(device) || !CreateSceneRenderTarget(device))
+        if (!LoadEffectFile(device) || !CreateRenderTarget(device))
             return;
 
         IDirect3DSurface9* backBuffer = GetRealBackBuffer(device);
         if (!backBuffer)
             return;
 
-        if (FAILED(device->StretchRect(backBuffer, nullptr, pSceneSurf, nullptr, D3DTEXF_POINT)))
+        if (FAILED(device->StretchRect(backBuffer, nullptr, pGammaSurf, nullptr, D3DTEXF_POINT)))
         {
             SafeRelease(backBuffer);
 
             return;
         }
+
+        DWORD oldAddressU = 0, oldAddressV = 0, oldMinFilter = 0, oldMagFilter = 0, oldMipFilter = 0;
+        DWORD oldCullMode = 0, oldZEnable = 0, oldZWriteEnable = 0, oldAlphaBlendEnable = 0, oldAlphaTestEnable = 0, oldStencilEnable = 0, oldScissorTestEnable = 0;
+
+        device->GetSamplerState(0, D3DSAMP_ADDRESSU, &oldAddressU);
+        device->GetSamplerState(0, D3DSAMP_ADDRESSV, &oldAddressV);
+        device->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMinFilter);
+        device->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMagFilter);
+        device->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMipFilter);
+
+        device->GetRenderState(D3DRS_CULLMODE, &oldCullMode);
+        device->GetRenderState(D3DRS_ZENABLE, &oldZEnable);
+        device->GetRenderState(D3DRS_ZWRITEENABLE, &oldZWriteEnable);
+        device->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaBlendEnable);
+        device->GetRenderState(D3DRS_ALPHATESTENABLE, &oldAlphaTestEnable);
+        device->GetRenderState(D3DRS_STENCILENABLE, &oldStencilEnable);
+        device->GetRenderState(D3DRS_SCISSORTESTENABLE, &oldScissorTestEnable);
 
         IDirect3DSurface9* oldRenderTarget = nullptr;
         IDirect3DSurface9* oldDepthStencil = nullptr;
@@ -273,7 +297,7 @@ private:
         device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
 
         pEffect->SetTechnique((nGammaMode == 1) ? hTechniqueBlitXenonGamma : hTechniqueBlitCellGamma);
-        pEffect->SetTexture(hInputTex2D, pSceneTex);
+        pEffect->SetTexture(hInputTex2D, pGammaTex);
         pEffect->SetVector(hGlobalScreenSize, &screenSize);
 
         UINT passes = 0;
@@ -290,6 +314,20 @@ private:
         }
 
         pEffect->SetTexture(hInputTex2D, nullptr);
+
+        device->SetSamplerState(0, D3DSAMP_ADDRESSU, oldAddressU);
+        device->SetSamplerState(0, D3DSAMP_ADDRESSV, oldAddressV);
+        device->SetSamplerState(0, D3DSAMP_MINFILTER, oldMinFilter);
+        device->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMagFilter);
+        device->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMipFilter);
+
+        device->SetRenderState(D3DRS_CULLMODE, oldCullMode);
+        device->SetRenderState(D3DRS_ZENABLE, oldZEnable);
+        device->SetRenderState(D3DRS_ZWRITEENABLE, oldZWriteEnable);
+        device->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaBlendEnable);
+        device->SetRenderState(D3DRS_ALPHATESTENABLE, oldAlphaTestEnable);
+        device->SetRenderState(D3DRS_STENCILENABLE, oldStencilEnable);
+        device->SetRenderState(D3DRS_SCISSORTESTENABLE, oldScissorTestEnable);
 
         device->SetRenderTarget(0, oldRenderTarget);
         device->SetDepthStencilSurface(oldDepthStencil);
@@ -308,7 +346,6 @@ private:
     static void Shutdown()
     {
         SafeRelease(pEffect);
-        ReleaseSceneRenderTarget();
 
         bEffectLoadFailed  = false;
 
@@ -316,6 +353,8 @@ private:
         hGlobalScreenSize = nullptr;
         hTechniqueBlitXenonGamma = nullptr;
         hTechniqueBlitCellGamma = nullptr;
+
+        ReleaseRenderTarget();
     }
 
 public:

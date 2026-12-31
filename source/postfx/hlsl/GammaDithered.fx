@@ -12,15 +12,6 @@ sampler2D FrameBufferSampler
     MagFilter = Linear;
 };
 
-// We use a pre-transformed vertex screen quad (XYZRHW) directly in CPU code since it's easier, so we no longer need a vertex shader.
-// To use this shader for whatever reason, uncomment it, set VertexShader in both passes at the end to 'compile vs_3_0 VSMain()', and change the CPU code screen quad to use clip-space XYZ vertices.
-/*void VSMain(in float4 iPosition : POSITION, in float2 iTexcoord : TEXCOORD0,
-            out float4 oPosition : POSITION, out float2 oTexcoord : TEXCOORD0)
-{
-    oPosition = iPosition;
-    oTexcoord = iTexcoord;
-}*/
-
 // Many XBOX 360 games, such as Grand Theft Auto IV and Saints Row 2, use these mismatched functions to apply a contrast boost to the image.
 // Even some modern games still make use of them, like Ghost of Tsushima.
 // https://www.desmos.com/calculator/z7scbxb6vn
@@ -81,15 +72,15 @@ technique BlitXenonGamma
 {
     pass P0
     {
-        VertexShader = NULL; // See the note above VSMain
+        VertexShader = null;
         PixelShader = compile ps_3_0 PSMain_BlitXenonGamma();
 
+        CullMode = none;
         ZEnable = 0;
         ZWriteEnable = false;
         AlphaBlendEnable = false;
         AlphaTestEnable = false;
         StencilEnable = false;
-        CullMode = None;
         ScissorTestEnable = False;
     }
 }
@@ -98,15 +89,15 @@ technique BlitCellGamma
 {
     pass P0
     {
-        VertexShader = NULL; // See the note above VSMain
+        VertexShader = null;
         PixelShader = compile ps_3_0 PSMain_BlitCellGamma();
 
+        CullMode = none;
         ZEnable = 0;
         ZWriteEnable = false;
         AlphaBlendEnable = false;
         AlphaTestEnable = false;
         StencilEnable = false;
-        CullMode = None;
         ScissorTestEnable = False;
     }
 }
